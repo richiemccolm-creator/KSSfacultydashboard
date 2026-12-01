@@ -182,7 +182,7 @@
     border-color: #8a6200;
     color: #fff;
   }
-  .filter-btn.version-btn[data-art-version="permanent"].active {
+  .filter-btn.version-btn[data-drama-version="stored"].active {
     background: var(--navy);
     border-color: var(--navy);
     color: #fff;
@@ -356,6 +356,7 @@
   .teacher-label.is-cover {
     box-shadow: inset 3px 0 0 #e8a800;
   }
+  .class-chip.cover-chip { border-style: dashed !important; }
 
   .cell {
     border-top: 1px solid var(--border);
@@ -549,13 +550,13 @@
     <div class="banner-titles">
       <div class="banner-eyebrow">Knightswood Secondary School</div>
       <h1 class="banner-title">Faculty <span>Timetable</span></h1>
-      <p class="banner-meta" id="banner-meta">Art &amp; Drama  ·  Cover timetable  ·  J. Oliver for P. Donald</p>
+      <p class="banner-meta" id="banner-meta">Art &amp; Drama  ·  New Drama timetable 26–27</p>
     </div>
     <div class="version-badge" id="version-badge">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
       </svg>
-      <span id="version-badge-text">Cover · Art 26–27</span>
+      <span id="version-badge-text">New Drama · 26–27</span>
     </div>
   </div>
 </div>
@@ -567,7 +568,7 @@
       <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
     </svg>
     <span class="cover-notice-copy" id="cover-notice-copy">
-      <strong>Cover timetable (live):</strong> J. Oliver is covering P. Donald in S12. This temporary Art timetable is the default until P. Donald returns. Gold outlines mark classes that differ from the stored timetable.
+      <strong>New Drama timetable (live):</strong> loading…
     </span>
   </div>
 </div>
@@ -583,14 +584,14 @@
   <select id="teacher-filter" class="teacher-select" aria-label="Filter timetable by teacher">
     <option value="all">All teachers</option>
   </select>
-  <span class="filter-label" style="margin-left:.4rem">Art timetable</span>
-  <div class="version-switch" role="group" aria-label="Art timetable version">
-    <button type="button" class="filter-btn version-btn active" data-art-version="cover">Cover · J. Oliver</button>
-    <button type="button" class="filter-btn version-btn" data-art-version="permanent">Stored · P. Donald</button>
+  <span class="filter-label" style="margin-left:.4rem">Drama timetable</span>
+  <div class="version-switch" role="group" aria-label="Drama timetable version">
+    <button type="button" class="filter-btn version-btn active" data-drama-version="new">New · 26–27</button>
+    <button type="button" class="filter-btn version-btn" data-drama-version="stored">Stored · 11 Aug</button>
   </div>
-  <span class="diff-legend" title="Gold outline marks a class that is different in the other Art timetable">
+  <span class="diff-legend" title="Gold outline marks a class that is different in the other Drama timetable">
     <span class="diff-legend-swatch" aria-hidden="true"></span>
-    Differs from the other Art timetable
+    Differs from the other Drama timetable
   </span>
   <button class="filter-btn mon-btn" id="mon-toggle" style="margin-left:auto;display:none" aria-pressed="false">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px">
@@ -616,27 +617,7 @@
 <!-- ── DRAMA ──────────────────────────────────────────────────────────────── -->
 <div class="timetable-section" id="section-drama" data-subject="drama">
   <p class="subject-heading">Drama Department</p>
-  <div class="key-row">
-    <div class="key-card" data-teacher="R. McColm">
-      <div class="key-swatch" style="background:#e8420a"></div>
-      R. McColm
-      <span class="key-room">Drama Studio</span>
-    </div>
-    <div class="key-card" data-teacher="C. MacDonald">
-      <div class="key-swatch" style="background:#1565c0"></div>
-      C. MacDonald
-      <span class="key-room">F02</span>
-    </div>
-    <div class="key-card" data-teacher="S. Maclean">
-      <div class="key-swatch" style="background:#2e7d32"></div>
-      S. Maclean
-      <span class="key-room">F01</span>
-    </div>
-    <div class="key-card" data-teacher="S. Airdrie">
-      <div class="key-swatch" style="background:#6a1b9a"></div>
-      S. Airdrie
-      <span class="key-room">F23</span>
-    </div>
+  <div class="key-row" id="drama-key-row">
     <div class="key-card mon-key" id="mon-key-drama" style="display:none">
       <div class="key-swatch"></div>
       Monitored
@@ -781,29 +762,40 @@ async function monInitAuth() {
 /* ────────────────────────────────────────────────────────────────────────── */
 
 const FT = window.FacultyTimetableData;
-const DRAMA_STAFF = (FT && FT.DRAMA_STAFF) || [];
-const ART_VIEW_KEY = 'kss-faculty-art-tt-view';
-const COVER_NOTICE = {
-  cover: '<strong>Cover timetable (live):</strong> J. Oliver is covering P. Donald in S12. This temporary Art timetable is the default until P. Donald returns. Gold outlines mark classes that differ from the stored timetable.',
-  permanent: '<strong>Stored timetable:</strong> P. Donald\'s original Art timetable, kept for when she returns. Planner and class lists still use the live cover timetable with J. Oliver. Gold outlines mark classes that differ from cover.'
+const ART_STAFF = (FT && typeof FT.artStaff === 'function') ? FT.artStaff() : [];
+const DRAMA_VIEW_KEY = 'kss-faculty-drama-tt-view';
+try { localStorage.removeItem('kss-faculty-art-tt-view'); } catch (err) { /* ignore */ }
+const VERSION_NOTICE = {
+  new: '<strong>New Drama timetable (live):</strong> 2026–27. S. Maclean\'s Monday and Tuesday classes go out to cover and sit on the dashed <em>Cover</em> row. Gold outlines mark classes that differ from the stored timetable.',
+  stored: '<strong>Stored Drama timetable:</strong> the 11 Aug 26 version, kept for comparison. Planner and class lists use the new live timetable. Gold outlines mark classes that differ from the new one.'
 };
 
-function readArtViewVersion() {
+function readDramaViewVersion() {
   try {
-    const stored = localStorage.getItem(ART_VIEW_KEY);
-    if (stored && FT && FT.ART_TIMETABLE_VERSIONS && FT.ART_TIMETABLE_VERSIONS[stored]) return stored;
+    const stored = localStorage.getItem(DRAMA_VIEW_KEY);
+    if (stored && FT && FT.DRAMA_TIMETABLE_VERSIONS && FT.DRAMA_TIMETABLE_VERSIONS[stored]) return stored;
   } catch (err) { /* ignore */ }
-  return (FT && FT.DEFAULT_ART_TIMETABLE_VERSION) || 'cover';
+  return (FT && FT.DEFAULT_DRAMA_TIMETABLE_VERSION) || 'new';
 }
 
-let artViewVersion = readArtViewVersion();
+let dramaViewVersion = readDramaViewVersion();
 
-function currentArtStaff() {
-  return (FT && typeof FT.artStaff === 'function') ? FT.artStaff(artViewVersion) : [];
+function currentDramaRows() {
+  return (FT && typeof FT.dramaDisplayRows === 'function') ? FT.dramaDisplayRows(dramaViewVersion) : [];
 }
 
-function compareArtVersion() {
-  return (FT && typeof FT.otherArtVersion === 'function') ? FT.otherArtVersion(artViewVersion) : 'permanent';
+function compareDramaVersion() {
+  return (FT && typeof FT.otherDramaVersion === 'function') ? FT.otherDramaVersion(dramaViewVersion) : 'stored';
+}
+
+function isCoverStaff(s) {
+  return !!(s && (s.isCoverRow || s.coverFor));
+}
+
+function coverLabel(s) {
+  if (s.coverTag) return s.coverTag;
+  if (s.coverFor) return 'Covering ' + s.coverFor;
+  return 'Cover';
 }
 
 function el(tag, cls) {
@@ -842,9 +834,9 @@ function buildGrid(containerId, staff, options) {
     staff.forEach(s => {
       const tLabel = el('div','teacher-label');
       tLabel.style.background = s.bg;
-      if (s.coverFor) {
+      if (isCoverStaff(s)) {
         tLabel.classList.add('is-cover');
-        tLabel.title = 'Covering ' + s.coverFor;
+        tLabel.title = coverLabel(s);
       }
       const dot = el('div','teacher-dot');
       dot.style.background = s.ac;
@@ -866,6 +858,10 @@ function buildGrid(containerId, staff, options) {
         } else if (cls) {
           const isSpecial = SPECIAL.has(cls);
           const chip = el('div', isSpecial ? 'class-chip special' : 'class-chip');
+          if (s.isCoverRow) {
+            chip.classList.add('cover-chip');
+            chip.title = 'Out to cover (not taught by S. Maclean)';
+          }
           if (!isSpecial) {
             chip.style.background = s.bg;
             chip.style.border     = `1.5px solid ${s.ac}`;
@@ -878,7 +874,7 @@ function buildGrid(containerId, staff, options) {
           }
           if (differs) {
             chip.classList.add('changed');
-            chip.title = (chip.title ? chip.title + ' · ' : '') + 'Differs from the other Art timetable';
+            chip.title = (chip.title ? chip.title + ' · ' : '') + 'Differs from the other Drama timetable';
           }
           const cName = el('span','cls-name');
           cName.textContent = cls;
@@ -893,7 +889,7 @@ function buildGrid(containerId, staff, options) {
           cell.classList.add('free');
           if (differs) {
             cell.classList.add('changed-empty');
-            cell.title = 'Free here, but a class sits in the other Art timetable';
+            cell.title = 'Free here, but a class sits in the other Drama timetable';
           }
         }
         container.append(cell);
@@ -905,18 +901,18 @@ function buildGrid(containerId, staff, options) {
 const FILTER_STATE = { subject: 'all', teacher: 'all' };
 
 function staffBySubject(subject) {
-  if (subject === 'drama') return DRAMA_STAFF;
-  if (subject === 'art') return currentArtStaff();
+  if (subject === 'drama') return currentDramaRows();
+  if (subject === 'art') return ART_STAFF;
   return [];
 }
 
-function renderArtKeyCards() {
-  const row = document.getElementById('art-key-row');
+function renderKeyCards(subject, staffList) {
+  const row = document.getElementById(`${subject}-key-row`);
   if (!row) return;
-  const monKey = document.getElementById('mon-key-art');
+  const monKey = document.getElementById(`mon-key-${subject}`);
   row.querySelectorAll('.key-card:not(.mon-key)').forEach(card => card.remove());
-  currentArtStaff().forEach(s => {
-    const card = el('div', s.coverFor ? 'key-card cover-card' : 'key-card');
+  staffList.forEach(s => {
+    const card = el('div', isCoverStaff(s) ? 'key-card cover-card' : 'key-card');
     card.dataset.teacher = s.name;
     const swatch = el('div', 'key-swatch');
     swatch.style.background = s.ac;
@@ -924,13 +920,18 @@ function renderArtKeyCards() {
     const room = el('span', 'key-room');
     room.textContent = s.room;
     card.append(room);
-    if (s.coverFor) {
+    if (isCoverStaff(s)) {
       const tag = el('span', 'cover-tag');
-      tag.textContent = 'Covering ' + s.coverFor;
+      tag.textContent = coverLabel(s);
       card.append(tag);
     }
     row.insertBefore(card, monKey);
   });
+}
+
+function renderAllKeyCards() {
+  renderKeyCards('drama', currentDramaRows());
+  renderKeyCards('art', ART_STAFF);
 }
 
 function populateTeacherFilter() {
@@ -942,7 +943,7 @@ function populateTeacherFilter() {
   allOpt.value = 'all';
   allOpt.textContent = 'All teachers';
   select.append(allOpt);
-  const names = [...DRAMA_STAFF, ...currentArtStaff()].map(s => s.name).sort((a, b) => a.localeCompare(b));
+  const names = [...currentDramaRows(), ...ART_STAFF].map(s => s.name).sort((a, b) => a.localeCompare(b));
   names.forEach(name => {
     const option = document.createElement('option');
     option.value = name;
@@ -965,40 +966,31 @@ function applyTeacherToKeyCards(sectionEl) {
 }
 
 function syncVersionUi() {
-  const meta = FT && typeof FT.getArtTimetableMeta === 'function' ? FT.getArtTimetableMeta(artViewVersion) : null;
+  const meta = FT && typeof FT.getDramaTimetableMeta === 'function' ? FT.getDramaTimetableMeta(dramaViewVersion) : null;
   const notice = document.getElementById('cover-notice');
   const copy = document.getElementById('cover-notice-copy');
   const badge = document.getElementById('version-badge-text');
   const bannerMeta = document.getElementById('banner-meta');
-  if (notice) notice.classList.toggle('is-stored', artViewVersion === 'permanent');
-  if (copy) copy.innerHTML = COVER_NOTICE[artViewVersion] || COVER_NOTICE.cover;
-  if (badge) badge.textContent = (meta && meta.badge) || 'Cover · Art 26–27';
+  if (notice) notice.classList.toggle('is-stored', dramaViewVersion === 'stored');
+  if (copy) copy.innerHTML = VERSION_NOTICE[dramaViewVersion] || VERSION_NOTICE.new;
+  if (badge) badge.textContent = (meta && meta.badge) || 'New Drama · 26–27';
   if (bannerMeta) bannerMeta.textContent = (meta && meta.meta) || '';
   document.querySelectorAll('.version-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.artVersion === artViewVersion);
+    btn.classList.toggle('active', btn.dataset.dramaVersion === dramaViewVersion);
   });
-  document.title = artViewVersion === 'cover'
-    ? 'Faculty Timetable — Art & Drama — Cover 26–27'
-    : 'Faculty Timetable — Art & Drama — Stored (P. Donald)';
+  document.title = dramaViewVersion === 'new'
+    ? 'Faculty Timetable — Art & Drama — New Drama 26–27'
+    : 'Faculty Timetable — Art & Drama — Stored Drama (11 Aug)';
 }
 
-function mapTeacherAcrossArtVersions(name, fromVersion, toVersion) {
-  if (!FT || name === 'all') return name;
-  const fromStaff = (FT.artStaff(fromVersion) || []).find(s => s.name === name);
-  if (!fromStaff) return name;
-  const match = (FT.artStaff(toVersion) || []).find(s => s.room === fromStaff.room);
-  return match ? match.name : name;
-}
-
-function setArtViewVersion(nextVersion) {
-  if (!FT || !FT.ART_TIMETABLE_VERSIONS || !FT.ART_TIMETABLE_VERSIONS[nextVersion]) return;
-  if (nextVersion === artViewVersion) return;
-  FILTER_STATE.teacher = mapTeacherAcrossArtVersions(FILTER_STATE.teacher, artViewVersion, nextVersion);
-  artViewVersion = nextVersion;
-  try { localStorage.setItem(ART_VIEW_KEY, artViewVersion); } catch (err) { /* ignore */ }
+function setDramaViewVersion(nextVersion) {
+  if (!FT || !FT.DRAMA_TIMETABLE_VERSIONS || !FT.DRAMA_TIMETABLE_VERSIONS[nextVersion]) return;
+  if (nextVersion === dramaViewVersion) return;
+  dramaViewVersion = nextVersion;
+  try { localStorage.setItem(DRAMA_VIEW_KEY, dramaViewVersion); } catch (err) { /* ignore */ }
   syncVersionUi();
   populateTeacherFilter();
-  renderArtKeyCards();
+  renderAllKeyCards();
   renderByFilters();
   monUpdateKeyCards();
 }
@@ -1016,7 +1008,7 @@ function renderByFilters() {
     if (!section) return;
     section.classList.toggle('hidden', !shouldShowSection);
     if (shouldShowSection) {
-      const opts = subject === 'art' ? { compareVersion: compareArtVersion() } : null;
+      const opts = subject === 'drama' ? { compareVersion: compareDramaVersion() } : null;
       buildGrid(`${subject}-grid`, teacherFiltered, opts);
       applyTeacherToKeyCards(section);
     }
@@ -1024,7 +1016,7 @@ function renderByFilters() {
 }
 
 syncVersionUi();
-renderArtKeyCards();
+renderAllKeyCards();
 populateTeacherFilter();
 document.getElementById('teacher-filter').addEventListener('change', (e) => {
   FILTER_STATE.teacher = e.target.value || 'all';
@@ -1041,7 +1033,7 @@ document.querySelectorAll('.filter-btn:not(.mon-btn):not(.version-btn)').forEach
 });
 
 document.querySelectorAll('.version-btn').forEach(btn => {
-  btn.addEventListener('click', () => setArtViewVersion(btn.dataset.artVersion));
+  btn.addEventListener('click', () => setDramaViewVersion(btn.dataset.dramaVersion));
 });
 
 renderByFilters();
