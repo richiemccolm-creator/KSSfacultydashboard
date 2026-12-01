@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Class handover harness</title></head><body>
+<script>
+// Local testing only: loads class_handover.html with an in-memory ClassHandover service,
+// so the page can be checked with no Supabase account.
+(function () {
+  var x = new XMLHttpRequest();
+  x.open('GET', '/class_handover.html?nocache=' + Date.now(), false);
+  x.send();
+  var fake = '<script>(' + function () {
+    var rows = [];
+    function d(v) { return new Promise(function (r) { setTimeout(function () { r(v); }, 120); }); }
+    function norm(r) { return { id: r.id, classCode: r.class_code, teacher: r.teacher, lessonDate: r.lesson_date, lessonSlot: r.lesson_slot, body: r.body, updatedAt: r.updated_at }; }
+    var live = null;
+    window.__handoverFake = {
+      incoming: function (code, teacher, date, slot, body) {
+        var r = { id: 'x' + Math.random(), class_code: code, teacher: teacher, lesson_date: date, lesson_slot: slot, body: body, updated_at: new Date().toISOString() };
+        rows = rows.filter(function (o) { return !(o.class_code === code && o.teacher === teacher && o.lesson_date === date && o.lesson_slot === slot); });
+        rows.push(r); if (live) live.upsert(norm(r));
+      }
+    };
+    window.ClassHandover = {
+      MAX_TEXT: 600,
+      list: function () { return d(rows.map(norm)); },
+      save: function (i) {
+        rows = rows.filter(function (o) { return !(o.class_code === i.classCode && o.teacher === i.teacher && o.lesson_date === i.lessonDate && o.lesson_slot === i.lessonSlot); });
+        var r = { id: 'm' + Math.random(), class_code: i.classCode, teacher: i.teacher, lesson_date: i.lessonDate, lesson_slot: i.lessonSlot, body: i.body.trim(), updated_at: new Date().toISOString() };
+        rows.push(r); return d(norm(r));
+      },
+      subscribe: function (h) { live = h; return function () { live = null; }; }
+    };
+  } + ')();<\/script>';
+  var html = x.responseText
+    .replace(/<script src="auth-guard\.js"><\/script>/g, '')
+    .replace(/<script src="https:\/\/cdn\.jsdelivr[^"]*"><\/script>/g, '')
+    .replace(/<script src="(supabase-init|allowlist-check|config|app-version)\.js"><\/script>/g, '')
+    .replace(/<script src="class-handover-service\.js"><\/script>/, fake)
+    .replace(/(src|href)="(class-handover\.(?:js|css))"/g, '$1="$2?v=' + Date.now() + '"')
+    .replace(/<head>/i, '<head><base href="/">');
+  try { sessionStorage.removeItem('fh-embed'); } catch (e) {}
+  document.open(); document.write(html); document.close();
+})();
+</script>
+</body></html>

@@ -1,0 +1,293 @@
+/* Class handover — spreadsheet-style timeline. Faculty Hub tokens from design-tokens.css. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+
+.ch-body {
+  margin: 0; min-height: 100vh;
+  background: var(--navy-050); color: var(--ink-900);
+  font-family: var(--font-body); font-size: var(--fs-base); line-height: var(--lh-normal);
+  -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column;
+}
+button, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: none; box-shadow: var(--sh-ring); }
+.ch-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Top bar ---------- */
+.ch-top { background: #fff; border-bottom: 1px solid var(--navy-100); padding-top: env(safe-area-inset-top); }
+.ch-top-inner { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.25rem; }
+.ch-logo { width: 36px; height: 36px; border-radius: 10px; display: block; }
+.ch-heading { flex: 1; min-width: 0; }
+.ch-title {
+  margin: 0; font-family: var(--font-heading); font-weight: 700;
+  font-size: clamp(1.15rem, 2vw, 1.45rem); letter-spacing: -0.03em; line-height: 1.15;
+}
+.ch-sub { margin: .1rem 0 0; color: var(--ink-500); font-size: var(--fs-sm); }
+html[data-fh-embed="1"] .ch-logo-link { display: none; }
+html[data-fh-embed="1"] .ch-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html[data-fh-embed="1"] .ch-sub { margin: 0; font-size: var(--fs-base); color: var(--ink-700); }
+
+.ch-filter { display: flex; align-items: center; gap: .5rem; font-size: var(--fs-sm); color: var(--ink-500); }
+.ch-select {
+  min-height: 40px; padding: .4rem 2rem .4rem .7rem;
+  border: 1px solid var(--navy-100); border-radius: 10px; background-color: #fff;
+  font-weight: 600; color: var(--ink-900);
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .65rem center;
+}
+
+.ch-banner {
+  margin: .75rem 1.25rem 0; padding: .7rem 1rem; border-radius: 10px;
+  background: var(--warning-100); color: #78350f; font-size: var(--fs-sm);
+}
+.ch-banner[hidden] { display: none; }
+
+/* ---------- Grid ---------- */
+.ch-main { flex: 1; min-height: 0; padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom)); }
+.ch-scroll {
+  overflow: auto; -webkit-overflow-scrolling: touch;
+  max-height: calc(100vh - 7rem);
+  background: #fff; border: 1px solid var(--navy-100); border-radius: 14px;
+}
+html[data-fh-embed="1"] .ch-scroll { max-height: calc(100vh - 6rem); }
+
+.ch-grid { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+
+.ch-grid th, .ch-grid td {
+  border-right: 1px solid var(--navy-100);
+  border-bottom: 1px solid var(--navy-100);
+  vertical-align: top; padding: 0;
+}
+
+/* Week headers */
+.ch-grid thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--navy-700); color: #fff;
+  font-size: var(--fs-xs); font-weight: 600; text-align: left;
+  padding: .55rem .7rem; white-space: nowrap;
+  border-right-color: var(--navy-600); border-bottom: 0;
+}
+.ch-grid thead th.is-now { background: var(--drama-600); }
+.ch-grid thead th.is-hol { background: var(--navy-500); }
+.ch-grid thead th .ch-wk-sub { display: block; font-weight: 500; opacity: .75; }
+
+/* Row headers (class, teacher, slot) */
+.ch-grid .ch-rowhead {
+  position: sticky; left: 0; z-index: 1;
+  background: #fff; text-align: left;
+  padding: .55rem .75rem; width: 170px; min-width: 170px;
+  box-shadow: 1px 0 0 var(--navy-100);
+}
+.ch-grid thead .ch-corner { left: 0; z-index: 3; width: 170px; min-width: 170px; }
+.ch-rowhead-class {
+  display: block; font-family: var(--font-heading); font-weight: 800;
+  font-size: 1rem; letter-spacing: -0.02em; line-height: 1.2;
+}
+.ch-rowhead-teacher { display: block; font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
+.ch-rowhead-slot { display: block; font-size: var(--fs-xs); color: var(--ink-400); }
+
+/* A thicker rule where a new class starts */
+.ch-grid tr.is-first > * { border-top: 2px solid var(--navy-200); }
+.ch-grid tbody tr:first-child > * { border-top: 0; }
+.ch-grid tr.is-class-alt .ch-rowhead, .ch-grid tr.is-class-alt td { background: #fbfcfe; }
+
+/* Cells */
+.ch-cell {
+  display: block; width: 210px; min-height: 76px; height: 100%;
+  border: 0; background: transparent; text-align: left;
+  padding: .5rem .65rem .6rem;
+  transition: background .12s var(--ease);
+}
+.ch-cell:hover { background: var(--drama-050); }
+.ch-cell-date { display: flex; align-items: center; gap: .35rem; font-size: .7rem; font-weight: 600; color: var(--ink-400); }
+.ch-cell-text {
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  margin-top: .2rem; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-700);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ch-cell-empty { margin-top: .2rem; font-size: var(--fs-sm); color: var(--navy-200); }
+.ch-cell.is-today .ch-cell-date { color: var(--drama-600); }
+.ch-cell.is-past .ch-cell-text { color: var(--ink-500); }
+.ch-cell.is-flash { animation: ch-flash 1.6s var(--ease); }
+@keyframes ch-flash { 0% { background: var(--drama-100); } 100% { background: transparent; } }
+
+.ch-hol {
+  display: block; padding: .55rem .65rem; min-height: 76px;
+  font-size: var(--fs-xs); color: var(--ink-400);
+  background: repeating-linear-gradient(135deg, var(--navy-050) 0 6px, #fff 6px 12px);
+}
+.ch-grid td.is-holweek .ch-hol { width: 44px; padding: 0; }
+.ch-grid thead th.is-holweek { padding: .55rem .4rem; white-space: normal; width: 44px; max-width: 44px; font-size: .65rem; line-height: 1.2; }
+
+.ch-chip {
+  display: inline-flex; align-items: center;
+  padding: .05rem .4rem; border-radius: 6px;
+  font-size: .66rem; font-weight: 700; letter-spacing: .02em;
+}
+.ch-chip--cover { background: var(--warning-100); color: var(--warning-600); }
+.ch-chip--today { background: var(--drama-100); color: var(--drama-600); }
+
+.ch-empty-state { padding: 2rem; color: var(--ink-500); font-size: var(--fs-sm); }
+
+/* ---------- Editor ---------- */
+.ch-dialog {
+  border: 0; padding: 0; border-radius: 14px;
+  width: min(480px, calc(100vw - 2rem));
+  box-shadow: var(--sh-lg); color: var(--ink-900);
+}
+.ch-dialog::backdrop { background: rgba(15, 26, 48, .35); }
+.ch-dialog-form { padding: 1.25rem 1.25rem 1rem; }
+.ch-dialog-title {
+  margin: 0; font-family: var(--font-heading); font-weight: 700;
+  font-size: 1.1rem; letter-spacing: -0.02em;
+}
+.ch-dialog-meta { margin: .15rem 0 .8rem; font-size: var(--fs-sm); color: var(--ink-500); }
+.ch-textarea {
+  width: 100%; min-height: 120px; resize: vertical;
+  padding: .7rem .8rem; border-radius: 10px;
+  border: 1px solid var(--navy-100); background: #fff;
+  font-size: 1rem; line-height: 1.5; /* 16px stops iOS zooming in */
+}
+.ch-textarea::placeholder { color: var(--navy-400); }
+.ch-textarea:focus { border-color: var(--drama-500); box-shadow: var(--sh-ring); outline: none; }
+.ch-dialog-foot { display: flex; align-items: center; gap: .5rem; margin-top: .9rem; }
+.ch-spacer { flex: 1; }
+
+.ch-btn {
+  min-height: 44px; padding: .5rem 1.1rem; border-radius: 10px;
+  font-size: .875rem; font-weight: 600; border: 1px solid transparent;
+}
+.ch-btn--primary { background: var(--drama-600); color: #fff; }
+.ch-btn--primary:hover { background: #2958a8; }
+.ch-btn--ghost { background: transparent; border-color: var(--navy-100); }
+.ch-btn--ghost:hover { background: var(--navy-050); }
+.ch-btn--danger { color: var(--danger-600); }
+.ch-btn--danger:hover { background: var(--danger-100); }
+.ch-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.ch-toast {
+  position: fixed; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  transform: translate(-50%, 1rem); opacity: 0; pointer-events: none;
+  background: var(--navy-800); color: #fff; padding: .6rem 1.1rem; border-radius: 10px;
+  font-size: var(--fs-sm); font-weight: 500; box-shadow: var(--sh-lg);
+  transition: opacity .2s var(--ease), transform .2s var(--ease); z-index: 40;
+}
+.ch-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  .ch-top-inner { padding: .65rem .9rem; flex-wrap: wrap; gap: .4rem .75rem; }
+  .ch-logo { width: 30px; height: 30px; }
+  .ch-sub { font-size: var(--fs-xs); }
+  .ch-filter { width: 100%; }
+  .ch-select { flex: 1; }
+  .ch-main { padding: .6rem .5rem calc(.6rem + env(safe-area-inset-bottom)); }
+  .ch-scroll { max-height: calc(100vh - 8.5rem); border-radius: 10px; }
+  .ch-grid .ch-rowhead, .ch-grid thead .ch-corner { width: 104px; min-width: 104px; padding: .45rem .5rem; }
+  .ch-rowhead-teacher { font-size: .75rem; }
+  .ch-cell { width: 168px; }
+  /* Editor becomes a bottom sheet */
+  .ch-dialog {
+    width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Teacher colours (match the Faculty Timetable) ---------- */
+.ch-dot {
+  display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--t-ac, var(--navy-500)); margin-right: .4rem; vertical-align: .05em;
+}
+
+/* Filter chips */
+.ch-pills { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.ch-pill {
+  display: inline-flex; align-items: center;
+  min-height: 38px; padding: .3rem .85rem; border-radius: 9999px;
+  border: 1px solid var(--navy-100); background: #fff; color: var(--ink-700);
+  font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+.ch-pill:hover { border-color: var(--t-ac, var(--navy-400)); }
+.ch-pill[aria-pressed="true"] { background: var(--t-ac, var(--navy-700)); border-color: var(--t-ac, var(--navy-700)); color: #fff; }
+.ch-pill[aria-pressed="true"] .ch-dot { background: #fff; }
+
+/* Row headers carry the teacher's colour */
+.ch-grid tbody .ch-rowhead-teacher { color: var(--t-dk, var(--ink-900)); }
+.ch-grid tr.is-class-alt .ch-rowhead { background: #fff; }
+.ch-grid tr.is-class-alt td { background: transparent; }
+
+/* Lessons with a note are filled in the teacher's tint */
+.ch-cell { border-top: 3px solid transparent; }
+.ch-cell.has-note { background: var(--t-bg); border-top-color: var(--t-ac); }
+.ch-cell.has-note .ch-cell-date { color: var(--t-dk); }
+.ch-cell.has-note .ch-cell-text { color: var(--ink-900); }
+.ch-cell.has-note:hover { background: color-mix(in srgb, var(--t-bg) 75%, var(--t-ac) 25%); }
+.ch-cell:not(.has-note):hover { background: color-mix(in srgb, var(--t-bg) 55%, #fff); }
+.ch-cell-empty { color: var(--t-ac); opacity: .45; font-weight: 700; }
+.ch-cell.is-today { box-shadow: inset 0 0 0 2px var(--drama-500); }
+
+/* Week headers: this week in Stage Blue, holidays softened */
+.ch-grid thead th { background: var(--navy-800); }
+
+/* Editor picks up the teacher colour */
+.ch-dialog-meta { color: var(--t-dk, var(--ink-500)); font-weight: 600; }
+.ch-textarea:focus { border-color: var(--t-ac, var(--drama-500)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-ac, #4a7fd4) 25%, transparent); }
+.ch-dialog .ch-btn--primary { background: var(--t-ac, var(--drama-600)); }
+.ch-dialog .ch-btn--primary:hover { background: var(--t-dk, #2958a8); }
+
+@media (max-width: 640px) {
+  .ch-pills { justify-content: flex-start; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .ch-pills::-webkit-scrollbar { display: none; }
+  .ch-pill { min-height: 36px; padding: .25rem .7rem; font-size: .78rem; }
+}
+.ch-rowhead-teacher { white-space: nowrap; }
+@media (max-width: 640px) {
+  .ch-grid .ch-rowhead, .ch-grid thead .ch-corner { width: 116px; min-width: 116px; }
+  .ch-rowhead-teacher { font-size: .72rem; }
+  .ch-rowhead-teacher .ch-dot { width: 7px; height: 7px; margin-right: .3rem; }
+}
+
+/* ---------- Class blocks: one merged class cell, a gap between classes ---------- */
+.ch-grid .ch-classcell {
+  position: sticky; left: 0; z-index: 1;
+  width: 96px; min-width: 96px; padding: .7rem .7rem;
+  background: var(--navy-700); color: #fff; text-align: left; vertical-align: middle;
+  border-right: 0; border-bottom: 0;
+}
+.ch-grid thead .ch-classcell.ch-corner { z-index: 3; background: var(--navy-800); vertical-align: top; padding: .55rem .7rem; }
+.ch-class-code {
+  display: block; font-family: var(--font-heading); font-weight: 800;
+  font-size: 1.15rem; letter-spacing: -0.02em; line-height: 1.15;
+}
+.ch-class-share { display: block; margin-top: .35rem; font-size: .68rem; font-weight: 500; color: rgba(255, 255, 255, .72); }
+.ch-class-dots { display: flex; gap: 3px; margin-bottom: .2rem; }
+.ch-class-dots .ch-dot { margin: 0; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--navy-700); }
+
+/* Teacher column sits right of the class cell */
+.ch-grid .ch-rowhead, .ch-grid thead .ch-corner--teacher { left: 96px; width: 150px; min-width: 150px; }
+.ch-grid tr.is-first > * { border-top: 0; }
+
+/* The gap that separates one class from the next */
+.ch-grid tr.ch-gap td {
+  height: 14px; padding: 0; border: 0;
+  background: var(--navy-050);
+}
+/* Round off each class block */
+.ch-grid tbody tr.is-last > td, .ch-grid tbody tr.is-last > .ch-rowhead { border-bottom: 0; }
+
+@media (max-width: 640px) {
+  .ch-grid .ch-classcell { width: 68px; min-width: 68px; padding: .5rem .45rem; }
+  .ch-class-code { font-size: .9rem; overflow-wrap: anywhere; }
+  .ch-class-share { font-size: .6rem; }
+  .ch-grid .ch-rowhead, .ch-grid thead .ch-corner--teacher { left: 68px; width: 104px; min-width: 104px; }
+  .ch-grid tr.ch-gap td { height: 10px; }
+}
+.ch-grid thead .ch-rowhead.ch-corner--teacher { background: var(--navy-800); color: #fff; box-shadow: none; }
