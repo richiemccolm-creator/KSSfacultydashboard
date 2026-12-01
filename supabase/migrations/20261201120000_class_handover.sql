@@ -43,9 +43,11 @@ CREATE POLICY "Staff can edit class handover notes"
 
 -- Supabase grants every new table to anon and authenticated by default; start clean.
 -- Clearing a note saves it as empty, so nobody needs DELETE.
+-- The page saves with an upsert, which sets every column it sends, so those
+-- columns need UPDATE. updated_by and updated_at are set by the trigger only.
 REVOKE ALL ON public.class_handover_notes FROM anon, authenticated;
 GRANT SELECT, INSERT ON public.class_handover_notes TO authenticated;
-GRANT UPDATE (body) ON public.class_handover_notes TO authenticated;
+GRANT UPDATE (class_code, teacher, lesson_date, lesson_slot, body) ON public.class_handover_notes TO authenticated;
 
 -- Stamp who saved it and when; tidy the text.
 CREATE OR REPLACE FUNCTION public.class_handover_notes_stamp()
