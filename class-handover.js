@@ -176,7 +176,7 @@
         classCell = '<th scope="rowgroup" rowspan="' + groupSize[r.cls.code] + '" class="ch-classcell">' +
           '<span class="ch-class-code">' + esc(r.cls.code) + '</span>' +
           '<span class="ch-class-share"><span class="ch-class-dots" aria-hidden="true">' + people + '</span>' +
-          'Shared by ' + r.cls.teachers.length + '</span>' +
+          (r.cls.teachers.length > 1 ? 'Shared by ' + r.cls.teachers.length : 'With cover') + '</span>' +
         '</th>';
       }
       var last = i === rs.length - 1 || rs[i + 1].first;

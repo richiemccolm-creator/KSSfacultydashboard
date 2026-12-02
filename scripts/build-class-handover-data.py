@@ -1,7 +1,8 @@
 """Build class-handover-data.js from the Drama timetabled timeline workbook.
 
 Usage: python3 scripts/build-class-handover-data.py /path/to/Drama_Timetabled_Timeline_Updated.xlsx
-Re-run whenever the timetable changes. Only classes taught by two or more teachers are kept.
+Re-run whenever the timetable changes. Classes taught by two or more teachers are kept, plus
+COVER_SHARED below: one teacher's classes that are shared because some lessons go out to cover.
 """
 import datetime as dt
 import json
@@ -10,6 +11,15 @@ import sys
 from collections import OrderedDict
 
 import openpyxl
+
+# Not in the workbook, which only lists classes with two named teachers. Periods are from
+# New Drama Timetable 26-27.xlsx. Update when that timetable changes.
+# class -> (teacher, [(day, periods, goes out to cover)])
+COVER_SHARED = {
+    '1E': ('S. Maclean', [('Mon', ['P7'], True), ('Wed', ['P2'], False)]),
+    '1Q': ('S. Maclean', [('Mon', ['P6'], True), ('Wed', ['P4'], False)]),
+    '2E': ('S. Maclean', [('Tue', ['P4'], True)]),
+}
 
 src = sys.argv[1]
 ws = openpyxl.load_workbook(src, data_only=True).active
@@ -58,6 +68,24 @@ for r in rows[4:]:
     classes[code]['teachers'].append({'name': teacher, 'slots': list(slots.values())})
 
 shared = [c for c in classes.values() if len(c['teachers']) > 1]
+
+
+def cover_dates(teacher, day):
+    """Dates the workbook marks COVER for this teacher on this weekday."""
+    return sorted({d for c in shared for t in c['teachers'] if t['name'] == teacher
+                   for s in t['slots'] if s['day'] == day
+                   for d, entry in s['plan'].items() if entry.get('cover')})
+
+
+extra = []
+for code, (teacher, slots) in COVER_SHARED.items():
+    if any(c['code'] == code for c in shared):
+        continue  # the workbook now has it
+    extra.append({'code': code, 'teachers': [{'name': teacher, 'slots': [
+        {'day': day, 'periods': periods,
+         'plan': {d: {'cover': True} for d in cover_dates(teacher, day)} if covered else {}}
+        for day, periods, covered in slots]}]})
+shared = sorted(shared + extra, key=lambda c: c['code'])
 dates = sorted(col_date.values())
 out = {
     'source': src.split('/')[-1],

@@ -167,6 +167,124 @@ window.CLASS_HANDOVER_DATA = {
    ]
   },
   {
+   "code": "1E",
+   "teachers": [
+    {
+     "name": "S. Maclean",
+     "slots": [
+      {
+       "day": "Mon",
+       "periods": [
+        "P7"
+       ],
+       "plan": {
+        "2026-11-30": {
+         "cover": true
+        },
+        "2026-12-07": {
+         "cover": true
+        },
+        "2026-12-14": {
+         "cover": true
+        },
+        "2026-12-21": {
+         "cover": true
+        },
+        "2026-12-28": {
+         "cover": true
+        },
+        "2027-01-04": {
+         "cover": true
+        },
+        "2027-01-11": {
+         "cover": true
+        },
+        "2027-01-18": {
+         "cover": true
+        },
+        "2027-01-25": {
+         "cover": true
+        },
+        "2027-02-01": {
+         "cover": true
+        },
+        "2027-02-08": {
+         "cover": true
+        },
+        "2027-02-15": {
+         "cover": true
+        },
+        "2027-02-22": {
+         "cover": true
+        },
+        "2027-03-01": {
+         "cover": true
+        },
+        "2027-03-08": {
+         "cover": true
+        },
+        "2027-03-15": {
+         "cover": true
+        },
+        "2027-03-22": {
+         "cover": true
+        },
+        "2027-03-29": {
+         "cover": true
+        },
+        "2027-04-05": {
+         "cover": true
+        },
+        "2027-04-12": {
+         "cover": true
+        },
+        "2027-04-19": {
+         "cover": true
+        },
+        "2027-04-26": {
+         "cover": true
+        },
+        "2027-05-03": {
+         "cover": true
+        },
+        "2027-05-10": {
+         "cover": true
+        },
+        "2027-05-17": {
+         "cover": true
+        },
+        "2027-05-24": {
+         "cover": true
+        },
+        "2027-05-31": {
+         "cover": true
+        },
+        "2027-06-07": {
+         "cover": true
+        },
+        "2027-06-14": {
+         "cover": true
+        },
+        "2027-06-21": {
+         "cover": true
+        },
+        "2027-06-28": {
+         "cover": true
+        }
+       }
+      },
+      {
+       "day": "Wed",
+       "periods": [
+        "P2"
+       ],
+       "plan": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
    "code": "1G",
    "teachers": [
     {
@@ -591,6 +709,235 @@ window.CLASS_HANDOVER_DATA = {
          "cover": true
         },
         "2027-06-28": {
+         "cover": true
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "1Q",
+   "teachers": [
+    {
+     "name": "S. Maclean",
+     "slots": [
+      {
+       "day": "Mon",
+       "periods": [
+        "P6"
+       ],
+       "plan": {
+        "2026-11-30": {
+         "cover": true
+        },
+        "2026-12-07": {
+         "cover": true
+        },
+        "2026-12-14": {
+         "cover": true
+        },
+        "2026-12-21": {
+         "cover": true
+        },
+        "2026-12-28": {
+         "cover": true
+        },
+        "2027-01-04": {
+         "cover": true
+        },
+        "2027-01-11": {
+         "cover": true
+        },
+        "2027-01-18": {
+         "cover": true
+        },
+        "2027-01-25": {
+         "cover": true
+        },
+        "2027-02-01": {
+         "cover": true
+        },
+        "2027-02-08": {
+         "cover": true
+        },
+        "2027-02-15": {
+         "cover": true
+        },
+        "2027-02-22": {
+         "cover": true
+        },
+        "2027-03-01": {
+         "cover": true
+        },
+        "2027-03-08": {
+         "cover": true
+        },
+        "2027-03-15": {
+         "cover": true
+        },
+        "2027-03-22": {
+         "cover": true
+        },
+        "2027-03-29": {
+         "cover": true
+        },
+        "2027-04-05": {
+         "cover": true
+        },
+        "2027-04-12": {
+         "cover": true
+        },
+        "2027-04-19": {
+         "cover": true
+        },
+        "2027-04-26": {
+         "cover": true
+        },
+        "2027-05-03": {
+         "cover": true
+        },
+        "2027-05-10": {
+         "cover": true
+        },
+        "2027-05-17": {
+         "cover": true
+        },
+        "2027-05-24": {
+         "cover": true
+        },
+        "2027-05-31": {
+         "cover": true
+        },
+        "2027-06-07": {
+         "cover": true
+        },
+        "2027-06-14": {
+         "cover": true
+        },
+        "2027-06-21": {
+         "cover": true
+        },
+        "2027-06-28": {
+         "cover": true
+        }
+       }
+      },
+      {
+       "day": "Wed",
+       "periods": [
+        "P4"
+       ],
+       "plan": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "2E",
+   "teachers": [
+    {
+     "name": "S. Maclean",
+     "slots": [
+      {
+       "day": "Tue",
+       "periods": [
+        "P4"
+       ],
+       "plan": {
+        "2026-12-01": {
+         "cover": true
+        },
+        "2026-12-08": {
+         "cover": true
+        },
+        "2026-12-15": {
+         "cover": true
+        },
+        "2026-12-22": {
+         "cover": true
+        },
+        "2026-12-29": {
+         "cover": true
+        },
+        "2027-01-05": {
+         "cover": true
+        },
+        "2027-01-12": {
+         "cover": true
+        },
+        "2027-01-19": {
+         "cover": true
+        },
+        "2027-01-26": {
+         "cover": true
+        },
+        "2027-02-02": {
+         "cover": true
+        },
+        "2027-02-09": {
+         "cover": true
+        },
+        "2027-02-16": {
+         "cover": true
+        },
+        "2027-02-23": {
+         "cover": true
+        },
+        "2027-03-02": {
+         "cover": true
+        },
+        "2027-03-09": {
+         "cover": true
+        },
+        "2027-03-16": {
+         "cover": true
+        },
+        "2027-03-23": {
+         "cover": true
+        },
+        "2027-03-30": {
+         "cover": true
+        },
+        "2027-04-06": {
+         "cover": true
+        },
+        "2027-04-13": {
+         "cover": true
+        },
+        "2027-04-20": {
+         "cover": true
+        },
+        "2027-04-27": {
+         "cover": true
+        },
+        "2027-05-04": {
+         "cover": true
+        },
+        "2027-05-11": {
+         "cover": true
+        },
+        "2027-05-18": {
+         "cover": true
+        },
+        "2027-05-25": {
+         "cover": true
+        },
+        "2027-06-01": {
+         "cover": true
+        },
+        "2027-06-08": {
+         "cover": true
+        },
+        "2027-06-15": {
+         "cover": true
+        },
+        "2027-06-22": {
+         "cover": true
+        },
+        "2027-06-29": {
          "cover": true
         }
        }
