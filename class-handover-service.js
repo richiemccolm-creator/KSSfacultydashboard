@@ -10,6 +10,7 @@
   'use strict';
 
   var MAX_TEXT = 600;
+  var PAGE = 1000;
   var COLS = 'id, class_code, teacher, lesson_date, lesson_slot, body, updated_at';
 
   function client() {
@@ -57,12 +58,20 @@
     };
   }
 
-  /** Notes from a date onwards (defaults to the start of this school year). */
+  /** Notes from a date onwards. Read a page at a time: Supabase returns at most 1000 rows per request. */
   function list(fromDate) {
     return session().then(function (s) {
-      var q = s.db.from('class_handover_notes').select(COLS).order('lesson_date').limit(5000);
-      if (fromDate) q = q.gte('lesson_date', fromDate);
-      return run(q, 'Could not load the notes.').then(function (rows) { return (rows || []).map(normalise); });
+      var out = [];
+      function page(start) {
+        var q = s.db.from('class_handover_notes').select(COLS).order('lesson_date').order('id').range(start, start + PAGE - 1);
+        if (fromDate) q = q.gte('lesson_date', fromDate);
+        return run(q, 'Could not load the notes.').then(function (rows) {
+          rows = rows || [];
+          out = out.concat(rows.map(normalise));
+          return rows.length === PAGE ? page(start + PAGE) : out;
+        });
+      }
+      return page(0);
     });
   }
 

@@ -1,6 +1,7 @@
 /**
  * Class handover — a timeline like the Drama timetabled spreadsheet.
- * Rows: each shared class, teacher and timetabled slot (from class-handover-data.js).
+ * Rows: each class, teacher and timetabled slot. Shared Drama classes come from
+ * class-handover-data.js; every other class comes from faculty-timetable-data.js.
  * Columns: weeks from this week to the end of May. Tap a lesson to write a note.
  * Notes are stored through window.ClassHandover. Names shown are timetable names only.
  */
@@ -14,6 +15,8 @@
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var SHOW_KEY = 'ch-show';
+  var MODE_KEY = 'ch-mode';
+  var FT = window.FacultyTimetableData;
   // Same teacher colours as the Faculty Timetable (faculty-timetable-data.js), by surname.
   var COLOURS = {
     mccolm: { ac: '#e8420a', bg: '#fdeade', dk: '#7a1a00' },
@@ -21,6 +24,7 @@
     maclean: { ac: '#2e7d32', bg: '#dceede', dk: '#0a3b0c' },
     airdrie: { ac: '#6a1b9a', bg: '#ebd9f8', dk: '#3b0070' }
   };
+  if (FT) FT.artStaff().forEach(function (s) { COLOURS[s.short.toLowerCase()] = { ac: s.ac, bg: s.bg, dk: s.dk }; });
   var FALLBACK = { ac: '#3a527c', bg: '#e2e8f0', dk: '#152340' };
   function colourOf(name) {
     var sn = String(name || '').replace(/^\w+\.\s*/, '').toLowerCase();
@@ -32,7 +36,7 @@
   }
   var ALL = '';
 
-  var state = { notes: {}, ready: false, offline: false, show: ALL, editing: null, saving: false };
+  var state = { notes: {}, ready: false, offline: false, show: ALL, mode: 'shared', me: '', editing: null, saving: false };
   var el = {};
 
   /* ---------- Dates ---------- */
@@ -76,9 +80,59 @@
     return p.length > 1 ? p[0] + '–' + p[p.length - 1].replace(/^P/, '') : (p[0] || '');
   }
 
+  /**
+   * Every class in the faculty: the shared ones as they are, plus the rest of the timetable.
+   * Handover periods run one later than faculty-timetable-data.js on Thursday and Friday;
+   * the same labels are used here because saved notes are stored by period label.
+   */
+  var allClasses = null;
+  function everyClass() {
+    if (allClasses) return allClasses;
+    var byId = {};
+    var names = {};
+    DATA.classes.forEach(function (c) {
+      byId['drama|' + c.code] = { code: c.code, dept: 'drama', teachers: c.teachers };
+      c.teachers.forEach(function (t) { names[t.name.toLowerCase()] = t.name; });
+    });
+    var shared = Object.assign({}, byId);
+    (FT ? FT.allStaff() : []).forEach(function (staff) {
+      Object.keys(staff.tt).forEach(function (dayCap) {
+        var late = dayCap === 'Thursday' || dayCap === 'Friday' ? 1 : 0;
+        Object.keys(staff.tt[dayCap]).map(Number).sort(function (a, b) { return a - b; }).forEach(function (p) {
+          var code = staff.tt[dayCap][p];
+          var id = staff.department + '|' + code;
+          if (FT.isSpecialClass(code) || shared[id]) return;
+          var cls = byId[id] = byId[id] || { code: code, dept: staff.department, teachers: [] };
+          var name = names[staff.name.toLowerCase()] || staff.name;
+          var t = cls.teachers.filter(function (x) { return x.name === name; })[0];
+          if (!t) { t = { name: name, slots: [] }; cls.teachers.push(t); }
+          var day = dayCap.slice(0, 3);
+          var last = t.slots[t.slots.length - 1];
+          if (last && last.day === day && last.periods[last.periods.length - 1] === 'P' + (p + late - 1)) last.periods.push('P' + (p + late));
+          else t.slots.push({ day: day, periods: ['P' + (p + late)], plan: {} });
+        });
+      });
+    });
+    allClasses = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) {
+      if (a.dept !== b.dept) return a.dept === 'drama' ? -1 : 1;
+      return a.code < b.code ? -1 : 1;
+    });
+    return allClasses;
+  }
+
+  function classes() { return state.mode === 'all' ? everyClass() : DATA.classes; }
+
+  function shareLabel(cls) {
+    if (cls.teachers.length > 1) return 'Shared by ' + cls.teachers.length;
+    var cover = cls.teachers[0].slots.some(function (s) {
+      return Object.keys(s.plan).some(function (d) { return s.plan[d].cover; });
+    });
+    return cover ? 'With cover' : (cls.dept === 'art' ? 'Art' : 'Drama');
+  }
+
   function rows() {
     var out = [];
-    DATA.classes.forEach(function (cls, ci) {
+    classes().forEach(function (cls, ci) {
       if (state.show && !cls.teachers.some(function (t) { return t.name === state.show; })) return;
       var first = true;
       cls.teachers.forEach(function (t) {
@@ -93,7 +147,7 @@
 
   function teacherNames() {
     var seen = {};
-    DATA.classes.forEach(function (c) { c.teachers.forEach(function (t) { seen[t.name] = true; }); });
+    classes().forEach(function (c) { c.teachers.forEach(function (t) { seen[t.name] = true; }); });
     return Object.keys(seen).sort(function (a, b) {
       return a.replace(/^\w+\.\s*/, '').localeCompare(b.replace(/^\w+\.\s*/, ''));
     });
@@ -135,7 +189,7 @@
     var rs = rows();
     var t = today();
     if (!rs.length) {
-      el.grid.innerHTML = '<tbody><tr><td class="ch-empty-state">No shared classes for this teacher.</td></tr></tbody>';
+      el.grid.innerHTML = '<tbody><tr><td class="ch-empty-state">No classes for this teacher.</td></tr></tbody>';
       return;
     }
 
@@ -146,7 +200,7 @@
     }).join('') + '</tr></thead>';
 
     var groupSize = {};
-    rs.forEach(function (r) { groupSize[r.cls.code] = (groupSize[r.cls.code] || 0) + 1; });
+    rs.forEach(function (r) { groupSize[r.classIndex] = (groupSize[r.classIndex] || 0) + 1; });
     var body = '<tbody>' + rs.map(function (r, i) {
       var cls = (r.first ? 'is-first ' : '') + (r.classIndex % 2 ? 'is-class-alt' : '');
       var cells = wk.map(function (w) {
@@ -173,10 +227,10 @@
         var people = r.cls.teachers.map(function (tc) {
           return '<span class="ch-dot" style="' + colourVars(tc.name) + '" title="' + esc(tc.name) + '"></span>';
         }).join('');
-        classCell = '<th scope="rowgroup" rowspan="' + groupSize[r.cls.code] + '" class="ch-classcell">' +
+        classCell = '<th scope="rowgroup" rowspan="' + groupSize[r.classIndex] + '" class="ch-classcell">' +
           '<span class="ch-class-code">' + esc(r.cls.code) + '</span>' +
           '<span class="ch-class-share"><span class="ch-class-dots" aria-hidden="true">' + people + '</span>' +
-          (r.cls.teachers.length > 1 ? 'Shared by ' + r.cls.teachers.length : 'With cover') + '</span>' +
+          shareLabel(r.cls) + '</span>' +
         '</th>';
       }
       var last = i === rs.length - 1 || rs[i + 1].first;
@@ -187,6 +241,47 @@
     }).join('') + '</tbody>';
 
     el.grid.innerHTML = head + body;
+  }
+
+  function renderMode() {
+    el.mode.innerHTML = [['shared', 'Shared classes'], ['all', 'All classes']].map(function (m) {
+      return '<button type="button" class="ch-pill" data-mode="' + m[0] + '" aria-pressed="' + (state.mode === m[0]) + '">' + m[1] + '</button>';
+    }).join('');
+    el.sub.textContent = state.mode === 'all'
+      ? 'Every class. Tap a lesson to note what you are doing.'
+      : 'Tap a lesson to leave a note for the other teacher.';
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    store(MODE_KEY, mode);
+    // All classes opens on your own; a teacher with no shared classes falls back to All.
+    if (mode === 'all' && !state.show && teacherNames().indexOf(state.me) !== -1) state.show = state.me;
+    if (state.show && teacherNames().indexOf(state.show) === -1) state.show = ALL;
+    renderMode();
+    renderShow();
+    render();
+    el.scroll.scrollLeft = 0;
+    el.scroll.scrollTop = 0;
+  }
+
+  /** The signed-in teacher's timetable name, spelt the way the rows spell it. */
+  function findMe() {
+    var db = window.supabase;
+    var match = window.FacultyTimetablePlannerImport && window.FacultyTimetablePlannerImport.matchStaffName;
+    if (!db || !db.auth || !match) return;
+    db.auth.getSession().then(function (r) {
+      var user = r && r.data && r.data.session && r.data.session.user;
+      if (!user) return '';
+      return db.from('profiles').select('display_name').eq('id', user.id).maybeSingle().then(function (p) {
+        return (p && p.data && p.data.display_name) || (user.user_metadata && user.user_metadata.full_name) || '';
+      });
+    }).then(function (name) {
+      var found = name ? match(name).toLowerCase() : '';
+      everyClass().forEach(function (c) {
+        c.teachers.forEach(function (t) { if (t.name.toLowerCase() === found) state.me = t.name; });
+      });
+    }).catch(function () { /* the teacher buttons still work */ });
   }
 
   function renderShow() {
@@ -212,7 +307,10 @@
   function openEditor(k) {
     var p = k.split('|');
     var code = p[0], teacher = p[1], date = p[2], slot = p[3];
-    var row = rows().filter(function (r) { return r.cls.code === code && r.teacher === teacher && slotLabel(r.slot) === slot; })[0];
+    var row = rows().filter(function (r) { 
+      return r.cls.code === code && r.teacher === teacher && slotLabel(r.slot) === slot &&
+        DAY_INDEX[r.slot.day] === (parse(date).getDay() + 6) % 7;
+    })[0];
     if (!row) return;
     var saved = state.notes[k];
     var plan = (row.slot.plan || {})[date] || {};
@@ -267,6 +365,8 @@
     el.grid = document.getElementById('chGrid');
     el.scroll = document.getElementById('chScroll');
     el.show = document.getElementById('chTeacher');
+    el.mode = document.getElementById('chMode');
+    el.sub = document.getElementById('chSub');
     el.banner = document.getElementById('chBanner');
     el.toast = document.getElementById('chToast');
     el.dialog = document.getElementById('chDialog');
@@ -277,11 +377,18 @@
     el.save = document.getElementById('chSave');
     el.clear = document.getElementById('chClear');
 
+    if (recall(MODE_KEY) === 'all') state.mode = 'all';
     var saved = recall(SHOW_KEY);
     if (saved && teacherNames().indexOf(saved) !== -1) state.show = saved;
+    findMe();
+    renderMode();
     renderShow();
     render();
 
+    el.mode.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mode]');
+      if (b && b.getAttribute('data-mode') !== state.mode) setMode(b.getAttribute('data-mode'));
+    });
     el.show.addEventListener('click', function (e) {
       var b = e.target.closest('[data-show]');
       if (!b) return;
@@ -306,7 +413,7 @@
 
     if (!API) { state.offline = true; banner('Class handover could not load. Refresh the page to try again.'); return; }
 
-    API.list().then(function (list) {
+    API.list(iso(mondayOf(today()))).then(function (list) {
       list.forEach(function (n) { state.notes[key(n.classCode, n.teacher, n.lessonDate, n.lessonSlot)] = n; });
       state.ready = true;
       render();
