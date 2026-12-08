@@ -60,7 +60,8 @@
   function weeks() {
     var out = [];
     var t = today();
-    var start = DATA.firstDay && t < DATA.firstDay ? DATA.firstDay : t;
+    // The whole session from the first timetabled week, so earlier weeks stay readable.
+    var start = DATA.firstDay || t;
     for (var w = mondayOf(start); iso(w) <= END; w = addDays(w, 7)) {
       var days = [0, 1, 2, 3, 4].map(function (i) { return iso(addDays(w, i)); });
       var holCount = days.filter(function (d) { return holidays[d]; }).length;
@@ -261,8 +262,8 @@
     renderMode();
     renderShow();
     render();
-    el.scroll.scrollLeft = 0;
     el.scroll.scrollTop = 0;
+    scrollToThisWeek();
   }
 
   /** The signed-in teacher's timetable name, spelt the way the rows spell it. */
@@ -360,6 +361,24 @@
     }).then(function () { state.saving = false; });
   }
 
+  /** Scroll sideways so this week is the first week beside the pinned columns. */
+  function scrollToThisWeek(smooth) {
+    var now = el.grid.querySelector('thead th.is-now');
+    if (!now) return;
+    var pinned = 0;
+    // Where the pinned columns end once stuck: each one's pinned left edge plus its width.
+    el.grid.querySelectorAll('thead .ch-corner').forEach(function (c) {
+      pinned = Math.max(pinned, (parseFloat(getComputedStyle(c).left) || 0) + c.getBoundingClientRect().width);
+    });
+    // This week's position inside the scrolling area, measured on screen.
+    var box = el.scroll.getBoundingClientRect();
+    var at = now.getBoundingClientRect().left - box.left - el.scroll.clientLeft + el.scroll.scrollLeft;
+    var left = Math.max(0, Math.round(at - pinned));
+    if (smooth && el.scroll.scrollTo) el.scroll.scrollTo({ left: left, behavior: 'smooth' });
+    else el.scroll.scrollLeft = left;
+    state.scrolled = true;
+  }
+
   /* ---------- Start ---------- */
   function start() {
     el.grid = document.getElementById('chGrid');
@@ -384,6 +403,8 @@
     renderMode();
     renderShow();
     render();
+    scrollToThisWeek();
+    document.getElementById('chThisWeek').addEventListener('click', function () { scrollToThisWeek(true); });
 
     el.mode.addEventListener('click', function (e) {
       var b = e.target.closest('[data-mode]');
@@ -396,7 +417,7 @@
       store(SHOW_KEY, state.show);
       renderShow();
       render();
-      el.scroll.scrollLeft = 0;
+      scrollToThisWeek();
     });
     el.grid.addEventListener('click', function (e) {
       var cell = e.target.closest('.ch-cell');
@@ -413,10 +434,11 @@
 
     if (!API) { state.offline = true; banner('Class handover could not load. Refresh the page to try again.'); return; }
 
-    API.list(iso(mondayOf(today()))).then(function (list) {
+    API.list(DATA.firstDay ? iso(mondayOf(DATA.firstDay)) : '').then(function (list) {
       list.forEach(function (n) { state.notes[key(n.classCode, n.teacher, n.lessonDate, n.lessonSlot)] = n; });
       state.ready = true;
       render();
+      if (!state.scrolled) scrollToThisWeek();
       API.subscribe({
         upsert: function (n) {
           var k = key(n.classCode, n.teacher, n.lessonDate, n.lessonSlot);
