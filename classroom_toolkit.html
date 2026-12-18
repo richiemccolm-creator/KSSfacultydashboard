@@ -292,6 +292,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 .tile svg{width:22px;height:22px}
 .tile.sm{width:40px;height:40px;border-radius:11px}
 .tile.sm svg{width:19px;height:19px}
+.tile.app-mark{overflow:hidden}
+.tile.app-mark img{display:block;width:100%;height:100%}
 .tile.brand{width:auto;height:auto;background:transparent;border:0;border-radius:0}
 .tile.brand img{display:block;max-height:80px;max-width:100%;width:auto;height:auto;object-fit:contain}
 
@@ -325,6 +327,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 .ext{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 6px;border-radius:6px;border:1.5px solid var(--ink);font:700 11px/1 var(--font);color:var(--ink);background:var(--cream);vertical-align:2px}
 
 .qr-overlay{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:var(--cream);color:var(--text);text-align:center;animation:qrIn .2s ease-out}
+/* Leave room for the iPad steps when the Toolkit runs inside the Hub panel. */
+.qr-overlay[data-tool="hair"]{padding:14px 18px;gap:clamp(8px,1.6dvh,16px);overflow:auto;justify-content:safe center}
+.qr-overlay[data-tool="hair"] > *{flex:none}
+.qr-overlay[data-tool="hair"] h2{max-width:calc(100% - 100px);font-size:clamp(22px,4.4dvh,44px)}
+.qr-overlay[data-tool="hair"] img{width:min(82vw,clamp(238px,calc(100dvh - 262px),650px));height:auto;aspect-ratio:1;padding:0}
+.qr-overlay[data-tool="hair"] .qr-note{max-width:710px;font-size:clamp(15px,2.2dvh,20px)}
+.qr-overlay[data-tool="hair"] .qr-url{font-size:clamp(13px,1.8vw,19px);overflow-wrap:anywhere;word-break:normal}
+@media(max-width:640px){
+  .qr-overlay[data-tool="hair"] h2{font-size:22px;max-width:calc(100% - 80px)}
+  .qr-overlay[data-tool="hair"] .qr-close{width:40px;height:40px;top:10px;right:10px}
+  .qr-overlay[data-tool="hair"] .qr-actions{gap:8px}
+  .qr-overlay[data-tool="hair"] .qr-actions > *{padding:0 10px;font-size:14px}
+}
 @keyframes qrIn{from{opacity:0}}
 .qr-overlay h2{margin:0;font:800 clamp(28px,4.4vw,48px)/1.05 var(--font-display);letter-spacing:-.04em}
 .qr-overlay img{width:min(62vmin,560px);height:min(62vmin,560px);image-rendering:pixelated;padding:14px;background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:var(--sh-lg)}
@@ -740,6 +755,12 @@ body.embedded .side-left,body.embedded .side-right{top:var(--header-h);height:ca
       posterTip:"Work saves in this browser. Keep an editable backup in Files.",
       qrNote:"Open on your own iPad. Folios save in this browser. Choose My folios to save a backup.",
       desc:"Dress characters, sketch ideas and collect fabric samples. Build a costume folio to present or print."},
+    {id:"hair", name:"Hair & Make-up Designer", cat:"Drama", hue:"magenta", live:true, external:true,
+      href:"https://ks-sfacultydashboard.vercel.app/toolkit/hair-makeup-designer/", span:"4", tileIcon:"toolkit/hair-makeup-designer/apple-touch-icon.png",
+      qr:"toolkit/hair-makeup-designer/pupil-qr.png", poster:"toolkit/qr/hair-makeup-designer-poster.pdf",
+      qrNote:"In Safari, tap Share, then Add to Home Screen. Look under More if needed. Turn on Open as Web App if shown, tap Add and open the new icon before starting your folio.",
+      keywords:"makeup make up hairdressing face chart stage lighting sfx special effects",
+      desc:"Style hair, design make-up and test stage lighting. Build a folio on your iPad."},
     {id:"exit",       name:"Exit Tickets",     cat:"Quiz",   hue:"magenta", icon:"exit",       live:true,  href:"toolkit/exit.html",
       logo:"toolkit/exit-tickets-logo.png", span:"4",
       desc:"Paperless exit tickets with teacher-approved answers."},
@@ -770,7 +791,7 @@ body.embedded .side-left,body.embedded .side-right{top:var(--header-h);height:ca
 
   var COLLECTIONS = [
     {id:"board", label:"On the board", hint:"Class screen", c:"var(--blue)", ids:["timer","quiz","busters","boards","lights","stimulus"]},
-    {id:"devices", label:"Pupil devices", hint:"QR join", c:"var(--cyan)", ids:["headsup","boards","lights","exit","stimulus","quiz","stagefeed","escape","costume"]},
+    {id:"devices", label:"Pupil devices", hint:"QR join", c:"var(--cyan)", ids:["headsup","boards","lights","exit","stimulus","quiz","stagefeed","escape","costume","hair"]},
     {id:"groups", label:"Groups", hint:"Names and seats", c:"var(--violet)", ids:["groups","picker","seats"]}
   ];
 
@@ -978,6 +999,7 @@ body.embedded .side-left,body.embedded .side-right{top:var(--header-h);height:ca
   }).join("");
 
   function toolTile(t, sm, eager){
+    if(t.tileIcon) return '<span class="tile app-mark'+(sm?" sm":"")+'"><img src="'+t.tileIcon+'" alt="" width="40" height="40"></span>';
     if(t.logo && !sm){
       var attrs = eager
         ? ' fetchpriority="high"'
@@ -1028,7 +1050,7 @@ body.embedded .side-left,body.embedded .side-right{top:var(--header-h);height:ca
     if(state.cat!=="All" && t.cat!==state.cat) return false;
     if(state.q){
       // Every word must appear somewhere, so "mini board" finds Mini Whiteboards
-      var hay=(t.name+" "+t.desc+" "+t.cat).toLowerCase();
+      var hay=(t.name+" "+t.desc+" "+t.cat+" "+(t.keywords||"")).toLowerCase();
       if(!state.q.split(/\s+/).every(function(w){ return hay.indexOf(w)>=0; })) return false;
     }
     return true;
@@ -1091,6 +1113,7 @@ body.embedded .side-left,body.embedded .side-right{top:var(--header-h);height:ca
     var el=document.createElement("div");
     el.id="qrOverlay";
     el.className="qr-overlay";
+    el.dataset.tool=t.id;
     el.setAttribute("role","dialog");
     el.setAttribute("aria-modal","true");
     el.setAttribute("aria-label","QR code for "+t.name);

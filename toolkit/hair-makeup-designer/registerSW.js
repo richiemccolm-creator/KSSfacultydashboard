@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/toolkit/hair-makeup-designer/sw.js', { scope: '/toolkit/hair-makeup-designer/' })})}

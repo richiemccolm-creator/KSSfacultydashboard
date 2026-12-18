@@ -1,122 +1,21 @@
 <!doctype html>
 <html lang="en-GB">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#f6f4f1">
-<title>Hair &amp; Make-up Designer · Private development</title>
-<link rel="icon" href="/faculty-hub-logo.png">
-<style>
-  body {margin:0;background:#f6f4f1}
-  #access {max-width:420px;margin:14vh auto 0;padding:26px;color:#31292a;font:16px/1.55 system-ui,sans-serif}
-  #access h1 {font:normal 31px/1.2 Georgia,serif;letter-spacing:-.03em}
-  #access small {color:#843348;font-weight:600}
-  #access a {color:#843348;display:inline-block;padding:12px 0}
-  #access button {display:block;border:none;border-radius:9px;padding:13px 19px;background:#392a2d;color:#fff;font:inherit;cursor:pointer}
-  #access output {display:block;overflow-wrap:anywhere;font-size:13px}
-</style>
-<script src="/config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/supabase-init.js"></script>
-<script src="/allowlist-check.js"></script>
-<script>window.__authGuardLoginPath='/login.html';</script>
-<script src="/auth-guard.js"></script>
-<script src="/classroom-toolkit-library-service.js"></script>
-</head>
-<body>
-<main id="access">
-  <small>Classroom Toolkit · Private development</small>
-  <h1>Hair &amp; Make-up Designer</h1>
-  <p id="message" role="status">Checking your Faculty Hub access…</p>
-  <p id="account"></p>
-  <div id="setup" hidden><input id="package" type="file" accept=".json" hidden>
-  <button id="choose">Choose private Phase 1 build</button></div>
-  <output id="receipt"></output>
-  <a href="/classroom_toolkit.html">Back to Classroom Toolkit</a>
-</main>
-<div id="root"></div>
-<script>
-(function () {
-  'use strict';
-  // The studio itself is in the owner's private Toolkit library, never in a public asset.
-  const key = 'tk_hair_makeup_dev_1';
-  const edition = '7b0e126d5917ad63bcbc5304fbc5240d55dddb1913e3cf49a86a47d5feaf0338';
-  const message = document.getElementById('message');
-  const library = window.ClassroomToolkitLibrary;
-  async function fingerprint(text) {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(bytes), x=>x.toString(16).padStart(2,'0')).join('');
-  }
-  async function verify(raw) {
-    // Trusted release digest is part of this page. Library data alone cannot supply executable code.
-    if (typeof raw !== 'string' || raw.length > 850000 || await fingerprint(raw) !== edition) return null;
-    const pack = JSON.parse(raw);
-    return pack.format === 'hmd-development-1' ? pack : null;
-  }
-  function deny(){
-    message.textContent='This preview is private and is unavailable for this account.';
-  }
-  function unavailable(){
-    message.textContent='Could not open the preview. Check your connection and try again.';
-  }
-  async function start() {
-    if (!window.__authReady || !library || !window.supabase) return deny();
-    const {data:{user},error} = await window.supabase.auth.getUser();
-    if (error || !user || !user.id) return deny();
-    const account = await fingerprint('tk-hmd-v1:' + user.id);
-    let revoked = false;
-    window.supabase.auth.onAuthStateChange((event, session)=>{
-      if (event === 'SIGNED_OUT' || (session && session.user.id !== user.id)) {
-        revoked = true;
-        document.body.hidden=true;
-        location.replace('/classroom_toolkit.html');
-      }
-    });
-    window.addEventListener('pageshow', e=>{if(e.persisted)location.reload()});
-        const name = document.getElementById('account');
-    name.textContent = (user.user_metadata && user.user_metadata.full_name) || user.email;
-    const saved = await library.load(key);
-    if (revoked) return;
-    const done = () => {
-      document.getElementById('setup').hidden=true;
-      message.textContent='Phase 1 is saved and verified in your own Toolkit library.';
-      document.getElementById('receipt').textContent='Preview reference '+account;
-    };
-    if(saved && await verify(saved.release)) return done();
-    if(saved)throw Error('An existing edition must be preserved.');
-    message.textContent='Set up the Phase 1 preview for the signed-in account only. No folios or pupil work will be uploaded.';
-    document.getElementById('setup').hidden=false;
-    const input = document.getElementById('package');
-    const button = document.getElementById('choose');
-    button.addEventListener('click',()=>input.click());
-    input.addEventListener('change',async()=>{
-      const file = input.files[0];
-      if(!file||revoked)return;
-      button.disabled=true;
-      try {
-        if(file.size>850000)throw Error();
-        const release = await file.text();
-        if(!await verify(release))throw Error();
-        message.textContent='Saving your private preview…';
-        const fresh = await window.supabase.auth.getUser();
-        if(revoked||fresh.data.user?.id!==user.id||await library.load(key))throw Error();
-        const result = await library.save(key,{release});
-        if(!result || revoked || result.owner_id!==user.id)throw Error();
-        const copy=await library.load(key);
-        if(!copy||!await verify(copy.release))throw Error();
-        done();
-      } catch {
-        message.textContent='Unable to verify this edition. Check the selected Phase 1 file and your Hub connection.';
-        input.value='';button.disabled=false;
-      }
-    });
-  }
-  function boot(){ start().catch(unavailable); }
-  if(window.__authReady)boot();
-  else window.addEventListener('auth-guard-ready',boot,{once:true});
-})();
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Hair &amp; Make-up Designer · The Drama Classroom</title>
+    <meta name="theme-color" content="#f6f4f1" />
+    <meta name="description" content="Design theatrical hair and make-up, test stage lighting and build a personal design folio." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Hair &amp; Make-up" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" type="image/svg+xml" href="/toolkit/hair-makeup-designer/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/toolkit/hair-makeup-designer/apple-touch-icon.png" />
+    <script type="module" crossorigin src="/toolkit/hair-makeup-designer/assets/index-3ve47j_N.js"></script>
+    <link rel="stylesheet" crossorigin href="/toolkit/hair-makeup-designer/assets/index-Btytjepb.css">
+  <link rel="manifest" href="/toolkit/hair-makeup-designer/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/toolkit/hair-makeup-designer/registerSW.js"></script></head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>
