@@ -15,3 +15,21 @@ test("the introduction opens from the Production page without downloading the vi
   await page.keyboard.press("Escape");
   await expect(intro).toHaveCount(0);
 });
+
+test("notes on the design drawings stay inside the folio page", async ({ page }) => {
+  await page.goto(app);
+  await page.getByRole("tab", { name: "Folio", exact: true }).click();
+  for (const spread of ["20", "22", "24"]) {
+    await page.getByRole("slider", { name: "Go to page" }).fill(spread);
+    const notes = page.locator(".fdesign [data-note] text:first-of-type");
+    await expect(notes.first()).toBeVisible();
+    const boxes = await notes.evaluateAll(list => list.map(text => {
+      const box = text.getBBox();
+      return { left: box.x, right: box.x + box.width };
+    }));
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(840);
+    }
+  }
+});
