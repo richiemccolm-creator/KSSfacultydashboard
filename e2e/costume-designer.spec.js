@@ -63,3 +63,17 @@ test("the jacket collar stays behind the neck and each front can change independ
   await option("Jacket front", "Open").click();
   await expect(lapel).toHaveAttribute("d", openLapel);
 });
+
+test("the introduction opens from the Cast page without downloading the video first", async ({ page }) => {
+  const videos = [];
+  page.on("request", request => request.url().endsWith(".mp4") && videos.push(request.url()));
+  await page.goto(app);
+  await page.getByRole("button", { name: "Watch the introduction", exact: true }).click();
+  const intro = page.getByRole("dialog", { name: "Introduction to Costume Designer" });
+  await expect(intro.getByRole("button", { name: "Play the introduction" })).toBeVisible();
+  expect(videos).toEqual([]);
+  const src = await intro.locator("video").evaluate(video => video.src);
+  expect((await page.request.head(src)).ok()).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(intro).toHaveCount(0);
+});
