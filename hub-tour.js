@@ -104,7 +104,7 @@
       body: 'The official school policies. Filter the list, open one and use its table of contents to jump to the part you need.' },
     { chapter: 'Faculty hub pages', panel: 'embed-tracking-monitoring-hub', target: ['#embed-tracking-monitoring-hub'],
       title: 'Tracking & Monitoring',
-      body: 'The faculty view of progress. Choose <strong>BGE Phase</strong> for S1 to S3 or <strong>Senior Phase</strong> for qualification courses. It is built from the scores in your tracker.' },
+      body: 'Choose <strong>Drama</strong>, <strong>Art &amp; Design</strong> or <strong>Photography</strong> to open that tracker in Excel. <strong>Senior Phase</strong> is underneath for qualification courses.' },
 
     // Planning and assessment
     { chapter: 'Planning and assessment', panel: 'home', target: 'nav.sidebar-nav-group[aria-label="Planning and assessment"]',

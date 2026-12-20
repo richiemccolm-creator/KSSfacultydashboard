@@ -116,6 +116,7 @@ test.describe("Faculty Head Hub page assets", () => {
       "fh_procurement.html",
       "fh_department_meetings.html",
       "fh_tracking.html",
+      "fh_tracking_online.html",
       "fh_class_management.html",
       "fh_leadership.html",
     ];
