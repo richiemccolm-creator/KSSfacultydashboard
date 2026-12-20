@@ -42,7 +42,7 @@ window.FH_NAV = {
       id: 'leadership',
       label: 'Leadership',
       href: 'fh_leadership.html',
-      paths: ['fh_leadership.html', 'fh_department_meetings.html', 'department_meetings.html', 'fh_procurement.html', 'purchase_orders.html', 'tracker_export.html'],
+      paths: ['fh_leadership.html', 'fh_department_meetings.html', 'department_meetings.html', 'fh_procurement.html', 'purchase_orders.html', 'tracker_export.html', 'tracking-prototype.html'],
       children: [
         { id: 'leadership-tools', label: 'All tools', href: 'fh_leadership.html', paths: ['fh_leadership.html'] },
         { id: 'meetings', label: 'Meetings', href: 'fh_department_meetings.html', paths: ['fh_department_meetings.html', 'department_meetings.html'] },
@@ -70,7 +70,8 @@ window.FH_NAV = {
         { id: 'backup', label: 'Backup & Restore', desc: 'Download or restore a copy of faculty data.', href: 'faculty-hub.html?panel=data-backup', icon: 'backup' },
         { id: 'tracking-export', label: 'Export all tracking', desc: 'One Excel file of every tracker, for all staff. Admin only.', href: 'tracker_export.html', icon: 'backup', adminOnly: true },
         // Opens on its own: pupil names are read there, so it must not share a page with the hub's scripts or database.
-        { id: 'tracker-setup', label: 'Tracker Setup', desc: 'Make the Drama, Art and Photography trackers from the class list. Admin only.', href: 'tracker-setup.html', icon: 'sheet', adminOnly: true, newTab: true }
+        { id: 'tracker-setup', label: 'Tracker Setup', desc: 'Make the Drama, Art and Photography trackers from the class list. Admin only.', href: 'tracker-setup.html', icon: 'sheet', adminOnly: true, newTab: true },
+        { id: 'tracking-prototype', label: 'New tracking page', desc: 'Prototype: cards that open the Excel trackers in Glow. Admin only.', href: 'tracking-prototype.html', icon: 'quality', adminOnly: true }
       ]
     }
   ]
