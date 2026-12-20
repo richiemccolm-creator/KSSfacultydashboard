@@ -55,7 +55,8 @@
     targets: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     meetings: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     procurement: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
-    backup: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'
+    backup: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    sheet: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>'
   };
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -65,12 +66,12 @@
     return '<section class="lead-group"><h2>' + esc(g.group) + '</h2><div class="lead-grid">' +
       g.items.map(function(it) {
         var inStaffHub = it.href.indexOf('faculty-hub.html') === 0;
-        var href = window.fhNavHref ? fhNavHref(it.href) : it.href;
-        return '<a class="lead-card" href="' + esc(href) + '"' + (it.adminOnly ? ' data-admin-only style="display:none"' : '') + '>' +
+        var href = window.fhNavHref && !it.newTab ? fhNavHref(it.href) : it.href;
+        return '<a class="lead-card" href="' + esc(href) + '"' + (it.newTab ? ' target="_blank" rel="noopener noreferrer"' : '') + (it.adminOnly ? ' data-admin-only style="display:none"' : '') + '>' +
           '<span class="lead-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' + (ICONS[it.icon] || ICONS.dip) + '</svg></span>' +
           '<span><span class="lead-title">' + esc(it.label) + '</span>' +
           '<span class="lead-desc" style="display:block">' + esc(it.desc) + '</span>' +
-          (inStaffHub ? '<span class="lead-where" style="display:block">Opens in Staff Hub</span>' : '') +
+          (inStaffHub ? '<span class="lead-where" style="display:block">Opens in Staff Hub</span>' : it.newTab ? '<span class="lead-where" style="display:block">Opens in a new tab</span>' : '') +
           '</span></a>';
       }).join('') + '</div></section>';
   }).join('');

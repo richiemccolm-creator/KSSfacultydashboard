@@ -68,7 +68,9 @@ window.FH_NAV = {
         { id: 'meetings', label: 'Meetings & Minutes', desc: 'Schedule department meetings and keep minutes.', href: 'fh_department_meetings.html', icon: 'meetings' },
         { id: 'procurement', label: 'Procurement', desc: 'Purchase requests and orders.', href: 'fh_procurement.html', icon: 'procurement' },
         { id: 'backup', label: 'Backup & Restore', desc: 'Download or restore a copy of faculty data.', href: 'faculty-hub.html?panel=data-backup', icon: 'backup' },
-        { id: 'tracking-export', label: 'Export all tracking', desc: 'One Excel file of every tracker, for all staff. Admin only.', href: 'tracker_export.html', icon: 'backup', adminOnly: true }
+        { id: 'tracking-export', label: 'Export all tracking', desc: 'One Excel file of every tracker, for all staff. Admin only.', href: 'tracker_export.html', icon: 'backup', adminOnly: true },
+        // Opens on its own: pupil names are read there, so it must not share a page with the hub's scripts or database.
+        { id: 'tracker-setup', label: 'Tracker Setup', desc: 'Make the Drama, Art and Photography trackers from the class list. Admin only.', href: 'tracker-setup.html', icon: 'sheet', adminOnly: true, newTab: true }
       ]
     }
   ]
