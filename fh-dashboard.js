@@ -13,6 +13,7 @@
   var RELOAD_MS = 10 * 60000;
   var MINUTES_LOOKBACK_DAYS = 45;
   var WEEKS_AHEAD = 6;
+  // Subject colours: bright on the dark board, stronger on white.
   var SUBJECTS = [
     { code: 'drama', name: 'Drama', color: 'var(--drama-500)' },
     { code: 'art_design', name: 'Art & Design', color: 'var(--art-500)' },
@@ -134,6 +135,74 @@
     }).join('');
   }
 
+  /* ---- Right now ---- */
+
+  // A ring that fills clockwise. frac is 0 to 1.
+  function ring(frac, big, small, cls, label) {
+    var len = 2 * Math.PI * 42;
+    var f = Math.max(0, Math.min(1, frac));
+    return '<div class="db-ring ' + (cls || '') + '" role="img" aria-label="' + esc(label) + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="r-track" cx="50" cy="50" r="42"/>' +
+      (f > 0 ? '<circle class="r-fill" cx="50" cy="50" r="42" stroke-dasharray="' + (f * len).toFixed(2) + ' ' + len.toFixed(2) + '" transform="rotate(-90 50 50)"/>' : '') +
+      '</svg><div class="db-ring-in" aria-hidden="true"><b>' + big + '</b><small>' + small + '</small></div></div>';
+  }
+
+  function renderNow() {
+    var FT = window.FacultyTimetableData;
+    var me = FT && FT.getStaffByName(FT.FACULTY_HEAD_NAME);
+    if (!me) { $('dbNow').hidden = true; return; }
+    var now = new Date();
+    var date = boardDate(true);
+    var isToday = ymd(date) === ymd(now);
+    var day = FT.dayNameFromDate(date);
+    var max = FT.periodsForDay(day);
+    var times = FT.periodTimesForDay(day) || {};
+    var mins = now.getHours() * 60 + now.getMinutes();
+    var nowP = 0;
+    var nextP = 0;
+    var p;
+    if (isToday) {
+      for (p = 1; p <= max; p++) {
+        if (mins >= minutesOf(times[p].start) && mins < minutesOf(times[p].end)) nowP = p;
+        if (!nextP && mins < minutesOf(times[p].start)) nextP = p;
+      }
+    }
+    function mine(q) {
+      var code = codeAt(me, day, q);
+      return !code ? 'free' : FT.slotKind(code) === 'meeting' ? code : 'teaching ' + code;
+    }
+    var dial, title, line, after = '';
+    if (nowP) {
+      var from = minutesOf(times[nowP].start);
+      var to = minutesOf(times[nowP].end);
+      dial = ring((mins - from) / (to - from), to - mins, 'min left', '', (to - mins) + ' minutes left in period ' + nowP);
+      title = codeAt(me, day, nowP) ? (FT.slotKind(codeAt(me, day, nowP)) === 'meeting' ? codeAt(me, day, nowP) : 'Teaching ' + codeAt(me, day, nowP)) : 'You’re free';
+      line = 'Period ' + nowP + ', until ' + times[nowP].end;
+      after = nextP ? 'Next, period ' + nextP + ': ' + mine(nextP) : 'Last period of the day';
+    } else if (nextP) {
+      var wait = minutesOf(times[nextP].start) - mins;
+      var gap = nextP > 1 ? minutesOf(times[nextP].start) - minutesOf(times[nextP - 1].end) : 0;
+      dial = ring(gap ? 1 - wait / gap : 0, wait > 99 ? Math.floor(wait / 60) + 'h' : wait, wait > 99 ? 'to go' : 'min to go', '', wait + ' minutes until period ' + nextP);
+      title = nextP === 1 ? 'Before school' : gap >= 30 ? 'Lunch' : 'Break';
+      line = 'Period ' + nextP + ' starts at ' + times[nextP].start;
+      after = 'You’re ' + mine(nextP);
+    } else {
+      var n = daysUntil(ymd(date));
+      dial = ring(1, n, n === 1 ? 'day' : 'days', '', plural(n, 'day') + ' until the next school day');
+      title = closedReason(now) || (now.getDay() === 0 || now.getDay() === 6 ? 'Weekend' : 'Finished for today');
+      line = 'Back in school on ' + longDate(date);
+    }
+    var cells = '';
+    for (p = 1; p <= max; p++) {
+      var code = codeAt(me, day, p);
+      var kind = FT.slotKind(code);
+      var subj = kind === 'free' ? 'free' : kind === 'meeting' ? 'other' : FT.inferSubject(code, me.department);
+      cells += '<li class="s-' + subj + (p === nowP ? ' is-now' : '') + (isToday && mins >= minutesOf(times[p].end) ? ' is-past' : '') + '"' + (p === nowP ? ' aria-current="true"' : '') + '>' +
+        '<small>P' + p + '</small><b>' + (esc(code) || 'Free') + '</b><small>' + esc(times[p].start) + '</small></li>';
+    }
+    $('dbNow').innerHTML = '<div class="db-now-top">' + dial + '<div><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (after ? '<p class="db-now-next">' + esc(after) + '</p>' : '') + '</div></div>' +
+      '<ol class="db-myday" aria-label="My periods on ' + esc(longDate(date)) + '">' + cells + '</ol>';
+  }
+
   /* ---- Tiles ---- */
 
   function upcoming(test) {
@@ -153,8 +222,8 @@
     if (n === 0) return '<div class="db-tile-num is-word">Today</div>';
     return '<div class="db-tile-num">' + n + '<small>' + (n === 1 ? 'day' : 'days') + '</small></div>';
   }
-  function tile(link, num, label, text, alert) {
-    return '<a class="db-tile' + (alert ? ' is-alert' : '') + '" href="' + link + '">' + num +
+  function tile(tone, link, num, label, text, alert) {
+    return '<a class="db-tile t-' + tone + (alert ? ' is-alert' : '') + '" href="' + link + '">' + num +
       '<div><div class="db-tile-label">' + label + '</div><div class="db-tile-text">' + esc(text) + '</div></div></a>';
   }
   function word(s) { return '<div class="db-tile-num is-word">' + s + '</div>'; }
@@ -162,40 +231,40 @@
     var html = '';
     var due = upcoming(function (e) { return kindOf(e) === 'reporting'; })[0];
     html += due
-      ? tile(href('fh_calendar.html'), countdown(due.date), 'Next deadline, ' + esc(shortDate(parseYmd(due.date))), due.title)
-      : tile(href('fh_calendar.html'), word('None'), 'Next deadline', 'Nothing on the calendar');
+      ? tile('coral', href('fh_calendar.html'), countdown(due.date), 'Next deadline, ' + esc(shortDate(parseYmd(due.date))), due.title)
+      : tile('coral', href('fh_calendar.html'), word('None'), 'Next deadline', 'Nothing on the calendar');
 
     var m = nextMeeting();
     html += m
-      ? tile('faculty-hub.html?panel=embed-dm-planner', countdown(m.date), esc(m.code || 'Meeting') + ', ' + esc(shortDate(parseYmd(m.date))), m.title)
-      : tile('faculty-hub.html?panel=embed-dm-planner', word(data.planner === undefined ? '…' : data.planner === null ? '?' : 'None'), 'Next faculty meeting', data.planner === null ? 'The DM Planner did not load' : 'Nothing planned');
+      ? tile('blue', 'faculty-hub.html?panel=embed-dm-planner', countdown(m.date), esc(m.code || 'Meeting') + ', ' + esc(shortDate(parseYmd(m.date))), m.title)
+      : tile('blue', 'faculty-hub.html?panel=embed-dm-planner', word(data.planner === undefined ? '…' : data.planner === null ? '?' : 'None'), 'Next faculty meeting', data.planner === null ? 'The DM Planner did not load' : 'Nothing planned');
 
     if (data.tasks) {
       var today = ymd(new Date());
       var open = data.tasks;
       var late = open.filter(function (t) { return t.dueDate && t.dueDate < today; }).length;
       var now = open.filter(function (t) { return t.dueDate === today; }).length;
-      html += tile('#dbTasksTitle', '<div class="db-tile-num">' + open.length + '<small>open</small></div>', 'My tasks',
+      html += tile('amber', '#dbTasksTitle', '<div class="db-tile-num">' + open.length + '<small>open</small></div>', 'My tasks',
         late || now ? [late ? late + ' overdue' : '', now ? now + ' due today' : ''].filter(Boolean).join(', ') : 'Nothing overdue', late > 0);
     } else {
-      html += tile('#dbTasksTitle', word(data.tasks === null ? '?' : '…'), 'My tasks', data.tasks === null ? 'Tasks did not load' : 'Loading');
+      html += tile('amber', '#dbTasksTitle', word(data.tasks === null ? '?' : '…'), 'My tasks', data.tasks === null ? 'Tasks did not load' : 'Loading');
     }
 
     if (data.budgets && data.budgets.length) {
       var left = data.budgets.reduce(function (s, b) { return s + b.budget_gbp - b.spent_gbp - b.committed_gbp; }, 0);
       var over = data.budgets.filter(isOver);
-      html += tile(href('fh_procurement.html'), word((left < 0 ? '-' : '') + '£' + Math.abs(Math.round(left)).toLocaleString('en-GB')), 'Budget left, all subjects',
+      html += tile('teal', href('fh_procurement.html'), word((left < 0 ? '-' : '') + '£' + Math.abs(Math.round(left)).toLocaleString('en-GB')), 'Budget left, all subjects',
         over.length ? over.map(subjectName).join(' and ') + ' over budget' : 'Every subject within budget', over.length > 0);
     } else {
-      html += tile(href('fh_procurement.html'), word(data.budgets === undefined ? '…' : data.budgets === null ? '?' : 'None'), 'Budget left', data.budgets === null ? 'Budgets did not load' : 'No budgets set');
+      html += tile('teal', href('fh_procurement.html'), word(data.budgets === undefined ? '…' : data.budgets === null ? '?' : 'None'), 'Budget left', data.budgets === null ? 'Budgets did not load' : 'No budgets set');
     }
     $('dbTiles').innerHTML = html;
   }
 
   /* ---- Faculty board ---- */
 
-  function boardDate() {
-    if (pickedDay) return pickedDay;
+  function boardDate(ignorePick) {
+    if (pickedDay && !ignorePick) return pickedDay;
     var now = new Date();
     var FT = window.FacultyTimetableData;
     var d = nextSchoolDay(now);
@@ -394,14 +463,14 @@
     var el = $('dbTasks');
     if (data.tasks === undefined) return;
     if (data.tasks === null) { el.innerHTML = '<p class="db-note">Your tasks didn’t load. Use Refresh to try again.</p>'; return; }
-    if (!data.tasks.length) { el.innerHTML = '<p class="db-note">No open tasks. Add one below.</p>'; return; }
-    el.innerHTML = '<ul class="db-list">' + data.tasks.slice(0, 7).map(function (t) {
+    if (!data.tasks.length) { el.innerHTML = '<p class="db-note">No open tasks. Add one above.</p>'; return; }
+    el.innerHTML = '<ul class="db-list">' + data.tasks.slice(0, 12).map(function (t) {
       var n = t.dueDate ? daysUntil(t.dueDate) : null;
       var cls = n == null ? '' : n < 0 ? ' is-late' : n <= 3 ? ' is-soon' : '';
       var due = n == null ? (t.priority === 'high' ? 'High' : '') : n < 0 ? plural(-n, 'day') + ' late' : dayLabel(t.dueDate);
       return '<li class="db-task"><button type="button" class="db-tick" data-done="' + esc(t.id) + '" aria-label="Mark done: ' + esc(t.title) + '">' + TICK + '</button>' +
         '<span class="db-task-title">' + esc(t.title) + '</span>' + (due ? '<span class="db-due' + cls + '">' + esc(due) + '</span>' : '') + '</li>';
-    }).join('') + '</ul>' + (data.tasks.length > 7 ? '<p class="db-note">and ' + (data.tasks.length - 7) + ' more on your board</p>' : '');
+    }).join('') + '</ul>' + (data.tasks.length > 12 ? '<p class="db-note">and ' + (data.tasks.length - 12) + ' more on your board</p>' : '');
   }
   function taskLine(text, title) {
     var added = (data.allTasks || []).some(function (t) { return t.title === title; });
@@ -475,7 +544,7 @@
       var rows = inWeek.filter(function (e) { return !isHolidayEvent(e) && String(e.date).slice(0, 10) >= today; }).map(function (e) {
         return '<div class="db-ev k-' + kindOf(e) + '"><small>' + esc(dayLabel(e.date)) + '</small>' + esc(e.title) + '</div>';
       }).join('');
-      html += '<div class="db-week' + (openDays ? '' : ' is-holiday') + '"><h3>' + (w === 0 && from <= today ? 'This week' : mon.getDate() + ' ' + mon.toLocaleDateString('en-GB', { month: 'short' })) +
+      html += '<div class="db-week' + (openDays ? '' : ' is-holiday') + (w === 0 ? ' is-this' : '') + '"><h3>' + (w === 0 && from <= today ? 'This week' : mon.getDate() + ' ' + mon.toLocaleDateString('en-GB', { month: 'short' })) +
         (openDays === 0 ? ' <span>Holiday</span>' : openDays < 5 ? ' <span>' + plural(openDays, 'school day') + '</span>' : '') + '</h3>' +
         (rows || (openDays ? '<p class="db-note">Nothing planned</p>' : '')) + '</div>';
     }
@@ -493,13 +562,11 @@
       var b = data.budgets.filter(function (x) { return x.subject_code === s.code; })[0];
       if (!b) return '';
       var used = b.spent_gbp + b.committed_gbp;
-      var scale = Math.max(b.budget_gbp, used, 1);
       var left = b.budget_gbp - used;
-      return '<div class="db-bud" style="--c:' + s.color + '"><div class="db-bud-row"><strong>' + esc(s.name) + '</strong><span class="' + (left < 0 ? 'is-over' : '') + '">' + (left < 0 ? money(-left) + ' over' : money(left) + ' left') + '</span></div>' +
-        '<div class="db-bar" title="' + esc(s.name + ': ' + money(b.spent_gbp) + ' spent, ' + money(b.committed_gbp) + ' committed') + '"><i style="width:' + (b.spent_gbp / scale * 100).toFixed(1) + '%"></i>' +
-        (b.committed_gbp ? '<i class="is-committed" style="width:' + (b.committed_gbp / scale * 100).toFixed(1) + '%"></i>' : '') +
-        (left < 0 ? '<i class="is-limit" title="Budget" style="left:' + (b.budget_gbp / scale * 100).toFixed(1) + '%"></i>' : '') + '</div>' +
-        '<div class="db-bud-meta">' + money(b.spent_gbp) + ' spent' + (b.committed_gbp ? ', ' + money(b.committed_gbp) + ' committed (striped)' : '') + ', of ' + money(b.budget_gbp) + '</div></div>';
+      var pct = b.budget_gbp > 0 ? Math.round(used / b.budget_gbp * 100) : 0;
+      return '<div class="db-bud" style="--c:' + s.color + '">' + ring(pct / 100, pct + '%', 'used', left < 0 ? 'is-over' : '', s.name + ': ' + pct + '% of the budget used') +
+        '<div><h3>' + esc(s.name) + '</h3><div class="db-bud-left' + (left < 0 ? ' is-over' : '') + '">' + (left < 0 ? money(-left) + ' over' : money(left) + ' left') + '</div>' +
+        '<div class="db-bud-meta">' + money(b.spent_gbp) + ' spent' + (b.committed_gbp ? ', ' + money(b.committed_gbp) + ' committed' : '') + ', of ' + money(b.budget_gbp) + '</div></div></div>';
     }).join('');
   }
 
@@ -547,7 +614,7 @@
     if (data.tracking === null) { el.innerHTML = '<p class="db-note">The scores didn’t load.</p>'; return; }
     if (!data.tracking.length) { el.innerHTML = '<p class="db-note">No classes in the online trackers yet.</p>'; return; }
     var done = data.tracking.filter(function (c) { return c.scored >= c.total; }).length;
-    el.innerHTML = '<p class="db-note">' + done + ' of ' + plural(data.tracking.length, 'class', 'classes') + ' have a score for every pupil. Darker is more complete.</p>' +
+    el.innerHTML = '<div class="db-track-top"><b>' + done + '<span> of ' + data.tracking.length + '</span></b><p>classes have a score for every pupil. Darker is more complete.</p></div>' +
       ['Drama', 'Art'].map(function (subj) {
         var list = data.tracking.filter(function (c) { return c.subject === subj; }).sort(function (a, b) { return a.cls.localeCompare(b.cls); });
         if (!list.length) return '';
@@ -562,7 +629,7 @@
   /* ---- Load ---- */
 
   function renderAll() {
-    renderHead(); renderTiles(); renderBoard(); renderTodo(); renderTasks(); renderMeeting();
+    renderHead(); renderNow(); renderTiles(); renderBoard(); renderTodo(); renderTasks(); renderMeeting();
     renderQuality(); renderWeeks(); renderBudget(); renderAnnouncements(); renderTracking();
   }
 
@@ -606,7 +673,10 @@
       var d = new Date();
       $('dbUpdated').textContent = 'Updated ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
       renderAll();
-      if (first) revealNow();
+      if (first) {
+        revealNow();
+        setTimeout(function () { $('dbTiles').classList.add('is-in'); }, 700);
+      }
       if (window.fhNavPatchPageLinks) window.fhNavPatchPageLinks($('dashboard'));
       if (window.fhEmbedPatchLinks) window.fhEmbedPatchLinks();
     });
@@ -698,6 +768,7 @@
   function keepFresh() {
     if (document.visibilityState === 'hidden') return;
     renderHead();
+    renderNow();
     // Repainting the board would drop keyboard focus from its buttons.
     if (!$('dbBoard').contains(document.activeElement) && !$('dbDays').contains(document.activeElement)) {
       var left = $('dbBoard').scrollLeft;
@@ -732,6 +803,7 @@
     document.addEventListener('visibilitychange', keepFresh);
   }
   renderHead();
+  renderNow();
   renderTiles();
   renderBoard();
   renderQuality();
