@@ -50,6 +50,13 @@ window.FH_NAV = {
       ]
     }
   ],
+  // The admin's own working pages, shown in the desktop sidebar only.
+  myWork: [
+    { id: 'my-planner', label: 'Teacher Planner', href: 'faculty-hub.html?panel=embed-teacher-planner' },
+    { id: 'my-schoolwork', label: 'School work', href: 'faculty-hub.html?panel=embed-operations' },
+    { id: 'my-tasks', label: 'My tasks', href: 'faculty-hub.html?panel=embed-teacher-tasks' },
+    { id: 'my-timetable', label: 'Faculty timetable', href: 'faculty-hub.html?panel=embed-faculty-timetable' }
+  ],
   // Cards on the Leadership page. Tools that live in the staff hub open there.
   leadershipTools: [
     {
@@ -93,6 +100,8 @@ window.fhNavIsEmbed = function () {
     var q = new URLSearchParams(window.location.search);
     if (q.get('embed') === '1' || q.get('embed') === 'true') return true;
   } catch (e) {}
+  // See embed-chrome.js: the stored flag only counts inside a frame.
+  if (window.top === window.self) return false;
   try {
     return sessionStorage.getItem('fh-embed') === '1';
   } catch (e2) {

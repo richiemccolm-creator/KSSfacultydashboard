@@ -405,5 +405,5 @@
   window.addEventListener('focus', pull);
   window.setInterval(pull, PULL_EVERY_MS);
 
-  window.SchoolWorkHome = { render: init };
+  window.SchoolWorkHome = { render: init, TERMS: TERMS };
 })();

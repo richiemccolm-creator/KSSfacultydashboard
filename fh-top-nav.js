@@ -3,6 +3,10 @@
  * Row 1 links back to the staff hub (hidden when the hub is embedded in it).
  * Row 2 holds the six sections from FH_NAV.primary. When the current section
  * has children (Classes & Staff, Leadership), row 3 shows them.
+ *
+ * On a wide screen, outside the staff hub, the same bar becomes a navy sidebar
+ * (see "Desktop sidebar" in fh-mobile-shell.css). Icons, nested children and the
+ * My work links are in the markup at every width and only shown there.
  */
 (function () {
   'use strict';
@@ -23,11 +27,36 @@
     return window.fhNavIsEmbed ? window.fhNavIsEmbed() : document.documentElement.getAttribute('data-fh-embed') === '1';
   }
 
+  var SIDEBAR_MQ = '(min-width: 1100px)';
+  var ICONS = {
+    overview: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    announcements: '<path d="M3 11v2a1 1 0 0 0 1 1h3l9 5V5L7 10H4a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
+    calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+    tracking: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    people: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 4.2a4 4 0 0 1 0 7.6M22 21v-1a5 5 0 0 0-3.5-4.8"/>',
+    leadership: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    'my-planner': '<path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 3v18M12 8h4"/>',
+    'my-schoolwork': '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M9 5v15M15 5v15"/>',
+    'my-tasks': '<path d="M9 11l3 3 8-9"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
+    'my-timetable': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  };
+
+  function isSidebar() {
+    return !isEmbed() && !!window.matchMedia && window.matchMedia(SIDEBAR_MQ).matches;
+  }
+
+  function icon(id) {
+    return ICONS[id]
+      ? '<svg class="fh-side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[id] + '</svg>'
+      : '';
+  }
+
   function tab(item, cls) {
     var active = window.fhNavIsActive(item);
     return (
       '<a class="' + cls + (active ? ' is-active' : '') + '" href="' + esc(navHref(item.href)) + '"' +
       (active ? ' aria-current="page"' : '') + '>' +
+      (cls === 'fh-top-nav-subbtn' ? '' : icon(item.id)) +
       esc(item.label) +
       '</a>'
     );
@@ -57,7 +86,17 @@
           '<div class="fh-top-nav-title">Faculty Head Hub</div>' +
         '</div>';
 
-    var tabs = (cfg.primary || []).map(function (item) { return tab(item, 'fh-top-nav-btn'); }).join('');
+    var tabs = (cfg.primary || []).map(function (item) { 
+      var kids = item === section && item.children && item.children.length
+        ? '<div class="fh-side-children">' + item.children.map(function (c) { return tab(c, 'fh-side-link'); }).join('') + '</div>'
+        : '';
+      return tab(item, 'fh-top-nav-btn') + kids;
+    }).join('');
+    var myWork = !isEmbed() && cfg.myWork && cfg.myWork.length
+      ? '<nav class="fh-side-mywork" aria-label="My work"><p class="fh-side-label">My work</p>' +
+          cfg.myWork.map(function (item) { return tab(item, 'fh-side-link fh-side-link--icon'); }).join('') +
+        '</nav>'
+      : '';
     var sub = section && section.children && section.children.length
       ? '<div class="fh-top-nav-sub" role="navigation" aria-label="' + esc(section.label) + '">' +
           section.children.map(function (item) { return tab(item, 'fh-top-nav-subbtn'); }).join('') +
@@ -70,14 +109,15 @@
     el.innerHTML =
       bar +
       '<nav class="fh-top-nav-scroll" aria-label="Faculty Head Hub sections">' + tabs + '</nav>' +
-      sub;
+      sub +
+      myWork;
     return el;
   }
 
   function updateChromeHeight() {
     var nav = document.getElementById('fhTopNav');
     if (nav) {
-      document.documentElement.style.setProperty('--fh-top-nav-h', nav.offsetHeight + 'px');
+      document.documentElement.style.setProperty('--fh-top-nav-h', (isSidebar() ? 0 : nav.offsetHeight) + 'px');
     }
     // Measure only the chrome around the iframe (card margins, padding, heading),
     // never the iframe itself — including it makes the calc circular and can
@@ -86,10 +126,10 @@
     var card = document.querySelector('.fh-hub-page .card');
     var frame = card ? card.querySelector('.page-frame') : null;
     if (nav && card && frame && !document.body.classList.contains('fh-page-full')) {
-      var navRect = nav.getBoundingClientRect();
+      var navBottom = isSidebar() ? 0 : nav.getBoundingClientRect().bottom;
       var cardRect = card.getBoundingClientRect();
       var frameRect = frame.getBoundingClientRect();
-      var above = Math.max(0, frameRect.top - navRect.bottom);
+      var above = Math.max(0, frameRect.top - navBottom);
       var below = Math.max(0, cardRect.bottom - frameRect.bottom);
       var marginBottom = parseFloat(getComputedStyle(card).marginBottom) || 0;
       chrome = Math.round(above + below + marginBottom);
@@ -142,7 +182,10 @@
   }
   window.addEventListener('resize', function () {
     var nav = document.getElementById('fhTopNav');
-    if (nav) revealActiveTab(nav);
+    if (nav) {
+      revealActiveTab(nav);
+      updateChromeHeight();
+    }
   });
 
   window.fhTopNavRefresh = mount;

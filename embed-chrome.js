@@ -28,6 +28,9 @@
     } catch (e3) {}
     return;
   }
+  // Frames share the tab's sessionStorage, so a page in its own tab can see a flag
+  // set by a frame it opened earlier. Only trust the stored flag inside a frame.
+  if (!fromQuery && window.top === window.self) return;
   if (!fromQuery && !fromSession) return;
   /** Pages that use .dash-sidebar as primary in-app nav (not duplicate Faculty Hub chrome). */
   var path = '';
