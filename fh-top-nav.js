@@ -55,9 +55,9 @@
     var active = window.fhNavIsActive(item);
     return (
       '<a class="' + cls + (active ? ' is-active' : '') + '" href="' + esc(navHref(item.href)) + '"' +
-      (active ? ' aria-current="page"' : '') + '>' +
+      (active ? ' aria-current="page"' : '') + (cls === 'fh-top-nav-subbtn' ? '' : ' title="' + esc(item.label) + '"') + '>' +
       (cls === 'fh-top-nav-subbtn' ? '' : icon(item.id)) +
-      esc(item.label) +
+      '<span class="fh-side-text">' + esc(item.label) + '</span>' +
       '</a>'
     );
   }
@@ -159,13 +159,14 @@
     }
   }
 
-  /* The sidebar slides away and stays that way on every hub page until reopened. */
+  /* The sidebar slides between a slim icon rail and the full menu, and every hub page
+     remembers which. The rail is the starting point. */
   var SIDE_KEY = 'fh-sidebar';
   var root = document.documentElement;
 
   function sideClosed() { return root.getAttribute('data-fh-side') === 'closed'; }
   function labelToggle(btn) {
-    var text = sideClosed() ? 'Show the menu' : 'Hide the menu';
+    var text = sideClosed() ? 'Open the menu' : 'Close the menu';
     btn.setAttribute('aria-expanded', String(!sideClosed()));
     btn.setAttribute('aria-label', text);
     btn.title = text;
@@ -176,7 +177,7 @@
     btn.id = 'fhSideToggle';
     btn.className = 'fh-side-toggle';
     btn.setAttribute('aria-controls', 'fhTopNav');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16"/></svg>';
     labelToggle(btn);
     btn.addEventListener('click', function () {
       var closing = !sideClosed();
@@ -192,7 +193,8 @@
     });
     return btn;
   }
-  try { if (localStorage.getItem(SIDE_KEY) === 'closed') root.setAttribute('data-fh-side', 'closed'); } catch (e) { /* storage blocked: the choice just is not remembered */ }
+  root.setAttribute('data-fh-side', 'closed');
+  try { if (localStorage.getItem(SIDE_KEY) === 'open') root.removeAttribute('data-fh-side'); } catch (e) { /* storage blocked: the choice just is not remembered */ }
 
   function mount() {
     if (!document.body.classList.contains('fh-hub-page')) return;
@@ -201,9 +203,7 @@
     var nav = renderTopNav();
     if (!nav) return;
     document.body.insertBefore(nav, document.body.firstChild);
-    var oldToggle = document.getElementById('fhSideToggle');
-    if (oldToggle) oldToggle.remove();
-    if (!isEmbed()) document.body.insertBefore(sideToggle(), nav);
+    if (!isEmbed()) nav.insertBefore(sideToggle(), nav.firstChild);
     document.body.classList.add('fh-has-top-nav');
     if (window.fhEmbedPatchLinks) window.fhEmbedPatchLinks();
     requestAnimationFrame(function () {
