@@ -284,7 +284,7 @@
       var inSidebar = sb && sb.contains(el);
       if (typeof window.setSidebarOpen === 'function' && sb) {
         var sr = sb.getBoundingClientRect();
-        if (inSidebar && sr.right <= 4) window.setSidebarOpen(true);
+        if (inSidebar && (sr.right <= 4 || document.body.classList.contains('sidebar-collapsed'))) window.setSidebarOpen(true);
         else if (!inSidebar && window.innerWidth < 1024 && sb.classList.contains('open')) window.setSidebarOpen(false);
       }
     } else {
