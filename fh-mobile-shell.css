@@ -274,7 +274,8 @@ body.fh-hub-page {
 /* ── Desktop sidebar: the same nav, standing up. Standalone hub pages only. ── */
 .fh-side-icon,
 .fh-side-children,
-.fh-side-mywork {
+.fh-side-mywork,
+.fh-side-toggle {
   display: none;
 }
 
@@ -399,7 +400,48 @@ body.fh-hub-page {
   }
 }
 
+/* ── Sidebar slides in and out: a tab on its edge moves with it. ── */
+@media (min-width: 1100px) {
+  html:not([data-fh-embed="1"]) .fh-side-toggle {
+    position: fixed;
+    top: 50%;
+    left: 196px;
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 68px;
+    margin-top: -34px;
+    padding: 0;
+    border: 0;
+    border-radius: 0 9px 9px 0;
+    background: #ffc23c;
+    color: #0f1a30;
+    box-shadow: 0 0 0 2px #0f1a30;
+    cursor: pointer;
+  }
+  .fh-side-toggle::before { content: ""; position: absolute; inset: -6px -8px -6px 0; }
+  .fh-side-toggle svg { width: 15px; height: 15px; }
+  .fh-side-toggle:focus-visible { outline: 3px solid #2457c5; outline-offset: 2px; }
+
+  html[data-fh-side="closed"]:not([data-fh-embed="1"]) body.fh-has-top-nav { padding-left: 0; }
+  html[data-fh-side="closed"]:not([data-fh-embed="1"]) .fh-has-top-nav .fh-top-nav {
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+  html[data-fh-side="closed"]:not([data-fh-embed="1"]) .fh-side-toggle { left: 0; }
+  html[data-fh-side="closed"] .fh-side-toggle svg { transform: rotate(180deg); }
+}
+
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  html[data-fh-side-moving]:not([data-fh-embed="1"]) body.fh-has-top-nav { transition: padding-left 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  html[data-fh-side-moving]:not([data-fh-embed="1"]) .fh-has-top-nav .fh-top-nav { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s; }
+  html[data-fh-side-moving]:not([data-fh-embed="1"]) .fh-side-toggle { transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
 @media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .fh-side-toggle:hover { background: #ffd36f; }
   html:not([data-fh-embed="1"]) .fh-top-nav-btn:not(.is-active):hover,
   html:not([data-fh-embed="1"]) .fh-side-link:hover {
     background: rgba(255, 255, 255, 0.08);
@@ -408,7 +450,8 @@ body.fh-hub-page {
 }
 
 @media print {
-  .fh-has-top-nav .fh-top-nav { display: none !important; }
+  .fh-has-top-nav .fh-top-nav,
+  .fh-side-toggle { display: none !important; }
   html body.fh-has-top-nav { padding-left: 0 !important; }
 }
 

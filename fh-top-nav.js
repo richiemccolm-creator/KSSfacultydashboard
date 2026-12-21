@@ -159,6 +159,41 @@
     }
   }
 
+  /* The sidebar slides away and stays that way on every hub page until reopened. */
+  var SIDE_KEY = 'fh-sidebar';
+  var root = document.documentElement;
+
+  function sideClosed() { return root.getAttribute('data-fh-side') === 'closed'; }
+  function labelToggle(btn) {
+    var text = sideClosed() ? 'Show the menu' : 'Hide the menu';
+    btn.setAttribute('aria-expanded', String(!sideClosed()));
+    btn.setAttribute('aria-label', text);
+    btn.title = text;
+  }
+  function sideToggle() {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'fhSideToggle';
+    btn.className = 'fh-side-toggle';
+    btn.setAttribute('aria-controls', 'fhTopNav');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+    labelToggle(btn);
+    btn.addEventListener('click', function () {
+      var closing = !sideClosed();
+      root.setAttribute('data-fh-side-moving', '');
+      if (closing) root.setAttribute('data-fh-side', 'closed');
+      else root.removeAttribute('data-fh-side');
+      try { localStorage.setItem(SIDE_KEY, closing ? 'closed' : 'open'); } catch (e) { /* storage blocked: the choice just is not remembered */ }
+      labelToggle(btn);
+      setTimeout(function () {
+        root.removeAttribute('data-fh-side-moving');
+        updateChromeHeight();
+      }, 320);
+    });
+    return btn;
+  }
+  try { if (localStorage.getItem(SIDE_KEY) === 'closed') root.setAttribute('data-fh-side', 'closed'); } catch (e) { /* storage blocked: the choice just is not remembered */ }
+
   function mount() {
     if (!document.body.classList.contains('fh-hub-page')) return;
     var existing = document.getElementById('fhTopNav');
@@ -166,6 +201,9 @@
     var nav = renderTopNav();
     if (!nav) return;
     document.body.insertBefore(nav, document.body.firstChild);
+    var oldToggle = document.getElementById('fhSideToggle');
+    if (oldToggle) oldToggle.remove();
+    if (!isEmbed()) document.body.insertBefore(sideToggle(), nav);
     document.body.classList.add('fh-has-top-nav');
     if (window.fhEmbedPatchLinks) window.fhEmbedPatchLinks();
     requestAnimationFrame(function () {

@@ -37,6 +37,8 @@
   var syncChain = Promise.resolve();
   var lastPullAt = 0;
   var bound = false;
+  /* The add bar above the week. Only shown where the section asks for it (data-sw-form). */
+  var form = { title: '', date: '', important: false, message: '', error: false };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -94,6 +96,49 @@
       }
     }
     return '';
+  }
+
+  /* First open weekday from today onwards in the week on screen, else the next one after it. */
+  function suggestedDate(monday) {
+    var today = new Date();
+    var d = iso(monday) > iso(today) ? monday : addDays(today, 0);
+    for (var i = 0; i < 90; i++, d = addDays(d, 1)) {
+      if (d.getDay() !== 0 && d.getDay() !== 6 && !holidayOn(iso(d))) return iso(d);
+    }
+    return iso(schoolMonday(today));
+  }
+  function dayLabel(dayIso) {
+    var d = parse(dayIso);
+    return DAY_SHORT[d.getDay() - 1] + ' ' + d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+  }
+
+  /* Adds one task and checks it really was stored, because write() swallows errors. */
+  function addTask(title, dayIso, important) {
+    var id = uid();
+    var tasks = read(K.tasks, []);
+    tasks.push({
+      id: id,
+      title: title,
+      date: dayIso,
+      type: 'personal',
+      completed: false,
+      priority: important ? 'important' : 'normal',
+      linkedArea: '',
+      linkedId: '',
+      notes: '',
+      createdAt: nowStamp()
+    });
+    saveTasks(tasks);
+    return read(K.tasks, []).some(function (row) { return row.id === id; });
+  }
+
+  function formHtml(monday) {
+    return '<form class="home-sw-form" novalidate>' +
+      '<input type="text" name="title" data-keep="title" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Add school work…" aria-label="School work to add">' +
+      '<input type="date" name="date" value="' + esc(form.date || suggestedDate(monday)) + '" aria-label="Day">' +
+      '<label class="home-sw-flag"><input type="checkbox" name="important"' + (form.important ? ' checked' : '') + '>Important</label>' +
+      '<button type="submit" class="home-sw-submit">Add</button>' +
+      '<p class="home-sw-msg' + (form.error ? ' is-error' : '') + '" role="status">' + esc(form.message) + '</p></form>';
   }
 
   /* ---- Store, stamped the way School work stamps it ---- */
@@ -276,8 +321,14 @@
   function render() {
     var el = document.getElementById('homeSchoolWeek');
     if (!el) return;
-    var focusedAdd = document.activeElement && document.activeElement.closest &&
-      document.activeElement.closest('.home-sw-add') ? document.activeElement.getAttribute('data-date') : null;
+    /* A background sync can redraw the strip mid-sentence: keep what is typed, and the cursor. */
+    var typed = {};
+    var active = null;
+    Array.prototype.forEach.call(el.querySelectorAll('[data-keep]'), function (input) {
+      var key = input.getAttribute('data-keep');
+      if (input.value) typed[key] = input.value;
+      if (input === document.activeElement) active = { key: key, start: input.selectionStart, end: input.selectionEnd };
+    });
     var monday = addDays(schoolMonday(new Date()), weekOffset * 7);
     var todayIso = iso(new Date());
     var tasks = read(K.tasks, []).filter(function (t) { return t && t.type !== 'faculty'; });
@@ -312,8 +363,8 @@
         '<div class="home-sw-day-head"><span class="home-sw-day-name">' + DAY_SHORT[n] + ' <span>' + date.getDate() + '</span></span>' +
         (holiday ? '<span class="home-sw-closed">' + esc(holiday) + '</span>' : count ? '<span class="home-sw-count">' + count + '</span>' : '') + '</div>' +
         '<ul class="home-sw-list">' + rows + '</ul>' +
-        (holiday && !list.length ? '' :
-          '<input type="text" class="home-sw-add" data-date="' + dayIso + '" maxlength="200" placeholder="Add task…" aria-label="Add a task for ' + DAY_SHORT[n] + ' ' + date.getDate() + ' ' + MONTHS_SHORT[date.getMonth()] + '">') +
+        /* Closed days take tasks too, as they do in School work. */
+        ('<input type="text" class="home-sw-add" enterkeyhint="done" data-keep="' + dayIso + '" data-date="' + dayIso + '" maxlength="200" placeholder="Add task…" aria-label="Add a task for ' + DAY_SHORT[n] + ' ' + date.getDate() + ' ' + MONTHS_SHORT[date.getMonth()] + '">') +
         '</div>';
     }).join('');
 
@@ -328,12 +379,17 @@
           '<button type="button" class="home-sw-open" data-sw-open>Open School work</button>' +
         '</div>' +
       '</div>' +
+      (el.hasAttribute('data-sw-form') ? formHtml(monday) : '') +
       '<div class="home-sw-days">' + days + '</div>';
 
-    if (focusedAdd) {
-      var again = el.querySelector('.home-sw-add[data-date="' + focusedAdd + '"]');
-      if (again) again.focus();
-    }
+    Array.prototype.forEach.call(el.querySelectorAll('[data-keep]'), function (input) {
+      var key = input.getAttribute('data-keep');
+      if (typed[key]) input.value = typed[key];
+      if (active && active.key === key) {
+        input.focus();
+        input.setSelectionRange(active.start, active.end);
+      }
+    });
   }
 
   function bind(el) {
@@ -355,6 +411,8 @@
       if (w) {
         var step = Number(w.getAttribute('data-sw-week'));
         weekOffset = step === 0 ? 0 : weekOffset + step;
+        form.date = '';
+        form.message = '';
         render();
         return;
       }
@@ -368,22 +426,45 @@
       ev.preventDefault();
       var title = input.value.trim();
       if (!title) return;
-      var tasks = read(K.tasks, []);
-      tasks.push({
-        id: uid(),
-        title: title,
-        date: input.getAttribute('data-date'),
-        type: 'personal',
-        completed: false,
-        priority: 'normal',
-        linkedArea: '',
-        linkedId: '',
-        notes: '',
-        createdAt: nowStamp()
-      });
-      saveTasks(tasks);
+      if (!addTask(title, input.getAttribute('data-date'), false)) return;
       input.value = '';
       render();
+    });
+    el.addEventListener('input', function (ev) {
+      var f = ev.target.closest('.home-sw-form');
+      if (!f) return;
+      if (ev.target.name === 'date') form.date = ev.target.value;
+      if (ev.target.name === 'important') form.important = ev.target.checked;
+    });
+    el.addEventListener('submit', function (ev) {
+      var f = ev.target.closest('.home-sw-form');
+      if (!f) return;
+      ev.preventDefault();
+      var titleBox = f.elements.title;
+      var title = titleBox.value.trim();
+      var day = f.elements.date.value;
+      var weekday = day ? parse(day).getDay() : 0;
+      function say(message, error) {
+        form.message = message;
+        form.error = !!error;
+        var p = f.querySelector('.home-sw-msg');
+        p.textContent = message;
+        p.classList.toggle('is-error', !!error);
+      }
+      if (!title) { say('Write what you need to do.', true); titleBox.focus(); return; }
+      if (weekday === 0 || weekday === 6) { say('Choose a weekday, Monday to Friday.', true); f.elements.date.focus(); return; }
+      if (!addTask(title, day, f.elements.important.checked)) {
+        say('That did not save in this browser. Your text is still here.', true);
+        return;
+      }
+      titleBox.value = '';
+      form.date = day;
+      form.important = false;
+      form.message = 'Added to ' + dayLabel(day) + '.';
+      form.error = false;
+      weekOffset = Math.round((schoolMonday(parse(day)) - schoolMonday(new Date())) / (7 * 86400000));
+      render();
+      el.querySelector('.home-sw-form').elements.title.focus();
     });
   }
 
