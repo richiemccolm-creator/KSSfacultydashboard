@@ -41,11 +41,12 @@ main{max-width:1180px;margin:0 auto;padding:2.25rem 1.5rem 3.5rem}
 .btn--fill:hover{background:var(--navy-600);border-color:var(--navy-600)}
 
 /* tracker covers */
-.covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}
+.covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem}
 .cover{--c:var(--navy-700);--d:var(--navy-800);position:relative;display:flex;flex-direction:column;background:#fff;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-sm);transition:box-shadow var(--t-slow) var(--ease)}
 .cover--drama{--c:var(--drama-600);--d:#234d96}
 .cover--art{--c:var(--art-600);--d:#954516}
 .cover--photo{--c:var(--photo-600);--d:#5a34ad}
+.cover--senior{--c:#0f766e;--d:#0b5a54}
 .cover-top{position:relative;height:226px;padding:1.25rem 1.35rem 0;background:var(--c);color:#fff;overflow:hidden}
 .cover-top h2{font-size:1.55rem;letter-spacing:-.03em}
 .cover-top p{margin-top:.15rem;font-size:var(--fs-base);font-weight:500}
@@ -110,7 +111,7 @@ details[open] summary .ti:last-child{transform:rotate(180deg)}
 details ol{margin:0;padding:0 1.35rem 1.35rem 4.9rem;color:var(--ink-700);max-width:75ch}
 details li{margin-bottom:.45rem;padding-left:.25rem}
 
-@media (max-width:980px){.covers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){.covers{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:660px){
   main{padding:1.5rem 1rem calc(2.5rem + env(safe-area-inset-bottom,0px))}
   .covers{grid-template-columns:1fr}.cover-top{height:188px}
@@ -140,9 +141,9 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
     <div class="acts"><button class="btn btn--fill" type="submit" id="save">Save links</button><button class="btn" type="button" id="cancel">Cancel</button></div>
   </form>
   <section class="covers" id="covers" aria-label="Subject trackers"></section>
-  <section class="more"><h2>Qualification courses</h2>
+  <section class="more"><h2>Online tracking</h2>
     <div class="rows">
-      <a class="row" id="senior" href="dev/senior-phase-tracking/index.html?from=landing"><i class="ti ti-school" aria-hidden="true"></i><div><strong>Senior Phase</strong><span>Class tracking sheets for National, Higher and Advanced Higher courses.</span></div><i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+      <a class="row" id="online-senior" href="dev/senior-phase-tracking/index.html?from=landing"><i class="ti ti-school" aria-hidden="true"></i><div><strong>Senior Phase online</strong><span id="online-note">Class tracking sheets for National, Higher and Advanced Higher courses.</span></div><i class="ti ti-chevron-right" aria-hidden="true"></i></a>
     </div>
     <details><summary><i class="ti ti-help-circle" aria-hidden="true"></i> First time opening a tracker?<i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
       <ol><li>Sign in with your Glow account if you’re asked.</li><li>If Excel opens in viewing mode, choose Editing at the top right.</li><li>Find the tab with your name along the bottom. Your classes and pupils are already there.</li></ol></details>
@@ -156,7 +157,8 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
   var T = [
     { id: 'drama', name: 'Drama', who: 'S1 to S3', icon: 'masks-theater', text: 'Scores for all six tracking points, with notes, pupil profiles and an at-risk list.', rows: ['332443', '223332', '444334', '312222', '333443'] },
     { id: 'art', name: 'Art & Design', who: 'S1 to S3', icon: 'palette', text: 'Scores for all six tracking points, with notes, pupil profiles and an at-risk list.', rows: ['443344', '333233', '233433', '444443', '221232'] },
-    { id: 'photo', name: 'Photography', who: 'NPA Photography and Art & Design', icon: 'camera', text: 'Task progress for each unit, with due dates, pupil records and who is falling behind.', rows: ['xxxxo0', 'xxo000', 'xxxxxx', 'xo0000', 'xxxo00'] }
+    { id: 'photo', name: 'Photography', who: 'NPA Photography and Art & Design', icon: 'camera', text: 'Task progress for each unit, with due dates, pupil records and who is falling behind.', rows: ['xxxxo0', 'xxo000', 'xxxxxx', 'xo0000', 'xxxo00'] },
+    { id: 'senior', name: 'Senior Phase', who: 'S4 to S6, all courses', icon: 'school', text: 'Working grades, targets and prelim marks, with an overview of every class and pupil profiles.', rows: ['443443', '332334', '444344', '212232', '334433'] }
   ];
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -166,7 +168,7 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
   var old = read(), S = { admin: false, session: '', links: {} }, draft = old.links && Object.keys(old.links).length ? old : null;
   function forget() { draft = null; try { localStorage.removeItem(KEY); } catch (_) { /* offered again next time */ } }
   function fetchLinks() {
-    return window.supabase.from('tracker_links').select('session, drama_url, art_url, photo_url').eq('id', 'current').maybeSingle().then(function (r) {
+    return window.supabase.from('tracker_links').select('session, drama_url, art_url, photo_url, senior_url').eq('id', 'current').maybeSingle().then(function (r) {
       if (r.error) throw r.error; var d = r.data; if (!d) return; forget(); S.session = d.session; S.links = {}; T.forEach(function (t) { if (d[t.id + '_url']) S.links[t.id] = d[t.id + '_url']; });
     });
   }
@@ -196,6 +198,8 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
       else { go = el('div', 'wait', 'Tracker coming soon'); go.prepend(icon('clock')); }
       body.append(go); a.append(top, body); return a;
     }));
+    if (S.links.senior && !check(S.links.senior)) $('online-note').textContent = 'The earlier online tracker. Add new results to the Excel tracker above.';
+    else $('online-note').textContent = 'Class tracking sheets for National, Higher and Advanced Higher courses.';
     $('session').textContent = S.session ? ' for ' + S.session : ''; $('manage').hidden = !S.admin;
   }
   function problem(t, msg) { var i = $('f-' + t.id), e = $('e-' + t.id); e.textContent = msg; e.hidden = !msg; i.setAttribute('aria-invalid', msg ? 'true' : 'false'); }
@@ -221,7 +225,7 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
     }).catch(function () { $('fail').textContent = 'The links weren’t saved. Check your connection and try again. If it keeps happening, sign out of the Hub and back in.'; $('fail').hidden = false; })
       .then(function () { $('save').disabled = false; $('save').textContent = 'Save links'; });
   };
-  $('back').hidden = embed; if (embed) $('senior').href += '&embed=1';
+  $('back').hidden = embed; if (embed) $('online-senior').href += '&embed=1';
   function start() {
     S.admin = !!window.__authGuardIsAdmin;
     $('gate').textContent = 'Loading the tracker links…';
