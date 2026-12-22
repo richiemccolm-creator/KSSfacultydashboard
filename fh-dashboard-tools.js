@@ -390,6 +390,10 @@
     $('dbTheme').title = t;
   }
   function flipTheme() {
+    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(setTheme);
+    else setTheme();
+  }
+  function setTheme() {
     if (dark()) root.removeAttribute('data-db-theme');
     else root.setAttribute('data-db-theme', 'dark');
     keep('fh-theme', dark() ? 'dark' : 'light');
@@ -427,9 +431,10 @@
       { label: 'Start a focus timer', more: 'concentrate', hint: 'Tool', run: function () { focusOn(null); } },
       { label: 'New announcement', more: 'post write staff', hint: 'Open', run: go('fh_announcements.html?new=1') },
       { label: remind ? 'Turn off bell reminders' : 'Turn on bell reminders', more: 'notifications alerts class', hint: 'Setting', run: function () { setReminders(!remind); } },
-      { label: dark() ? 'Use the light theme' : 'Use the dark theme', more: 'night mode colours', hint: 'Setting', run: flipTheme },
+      { label: dark() ? 'Use the light theme' : 'Use the dark theme', more: 'night mode colours', hint: 'Setting', run: flipTheme }
+    ].concat(D.moreActions || [], [
       { label: 'Refresh the dashboard', more: 'reload update', hint: 'Tool', run: function () { D.load(true); } }
-    ];
+    ]);
   }
   function people() {
     var d = new Date();
@@ -483,6 +488,7 @@
     var hits = C.search(library(), q, 9);
     var got = C.parseCapture(q.replace(/^(add|new task|task)[: ]+/i, ''), new Date());
     var asked = /^(add|new task|task)[: ]/i.test(q) || got.date || got.high;
+    if (got.repeat) return [{ label: 'Add “' + got.title + '”', hint: 'My tasks, every ' + D.days[got.repeat - 1] + (got.high ? ', important' : ''), run: function () { D.addTask(q.replace(/^(add|new task|task)[: ]+/i, '')); } }].concat(hits);
     var tail = (got.date ? ', ' + D.dayLabel(got.date).replace(/^T/, 't') : '') + (got.high ? ', important' : '');
     var add = [
       { label: 'Add “' + got.title + '”', hint: 'My tasks' + tail, run: function () { D.addTask(q.replace(/^(add|new task|task)[: ]+/i, '')); } },
@@ -539,9 +545,16 @@
 
   $('dbSearch').addEventListener('click', openPalette);
   $('dbCoverOpen').addEventListener('click', function () { openCover(); });
-  $('dbBriefOpen').addEventListener('click', openBriefing);
 
   D.openPlan = openPlan;
+  D.openDialog = openDialog;
+  D.frame = frame;
+  D.noForm = noForm;
+  D.copy = copy;
+  D.openCover = openCover;
+  D.openBriefing = openBriefing;
+  D.keep = keep;
+  D.kept = kept;
   D.openPerson = openPerson;
   D.focusOn = focusOn;
   if (D.cover) D.renderBoard();

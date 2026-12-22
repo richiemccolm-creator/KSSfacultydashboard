@@ -35,6 +35,16 @@
       out.high = true;
       out.title = out.title.replace(bang, ' ').replace(/\s+/g, ' ').trim();
     }
+    // "every friday" is a repeating task, not a date.
+    var every = new RegExp('(?:^|\\s)(?:every|each) ' + DAY_RE + 's?[.,]?$', 'i').exec(out.title);
+    if (every && every.index > 0) {
+      var dow = indexOfStart(DAYS, every[1]);
+      if (dow > 0 && dow < 6) {
+        out.title = out.title.slice(0, every.index).trim();
+        out.repeat = dow;
+        return out;
+      }
+    }
     var forms = [
       ['today|tonight', function () { return today; }],
       ['tomorrow|tmrw|tmr', function () { return addDays(today, 1); }],
@@ -183,6 +193,76 @@
     return out.join('\n').trim() || 'Nothing is on the calendar for this week.';
   }
 
+  /* ---- Weeks ahead: how much lands in each, so a busy one shows early. ----
+     kind(e) names the lane, off(date) is true when school is shut. */
+  function weekLoad(events, monday, weeks, kind, off) {
+    var out = [];
+    for (var i = 0; i < weeks; i++) {
+      var from = addDays(monday, i * 7);
+      var a = ymd(from);
+      var b = ymd(addDays(from, 6));
+      var list = events.filter(function (e) { var d = String(e.date).slice(0, 10); return d >= a && d <= b; })
+        .sort(function (x, y) { return String(x.date).localeCompare(String(y.date)); });
+      var shut = [0, 1, 2, 3, 4].filter(function (n) { return off(addDays(from, n)); }).length;
+      out.push({ from: a, to: b, events: list, shut: shut, kinds: list.map(kind) });
+    }
+    // Busy means clearly above the usual week, not just the biggest of a quiet run.
+    var open = out.filter(function (w) { return w.shut < 5; });
+    var mean = open.reduce(function (n, w) { return n + w.events.length; }, 0) / (open.length || 1);
+    out.forEach(function (w) { w.busy = w.events.length >= 3 && w.events.length >= mean * 1.5; });
+    return out;
+  }
+
+  /* ---- Find a time: who is free in each period of the week. ----
+     staff: [{ name, short, week: { Monday: { 1: '1A' } } }] */
+  function commonFree(staff, days, periodsForDay) {
+    var out = {};
+    days.forEach(function (day) {
+      out[day] = {};
+      for (var p = 1; p <= periodsForDay(day); p++) {
+        var busy = staff.filter(function (s) { return (s.week[day] || {})[p]; });
+        out[day][p] = { busy: busy.map(function (s) { return s.short; }), free: staff.length - busy.length, all: staff.length > 0 && !busy.length };
+      }
+    });
+    return out;
+  }
+  // People with nothing at all on a day may not be in school then.
+  function emptyDays(staff, days) {
+    var out = [];
+    staff.forEach(function (s) {
+      days.forEach(function (d) { var w = s.week[d] || {}; if (!Object.keys(w).some(function (p) { return w[p]; })) out.push({ short: s.short, day: d }); });
+    });
+    return out;
+  }
+
+  /* ---- Repeating tasks: each makes one task a week, on its day, once. ---- */
+  function dueRepeats(repeats, today, isOpen) {
+    var monday = addDays(today, today.getDay() === 0 ? -6 : 1 - today.getDay());
+    return repeats.map(function (r) {
+      var on = addDays(monday, r.day - 1);
+      return { id: r.id, title: r.title, high: !!r.high, date: ymd(on), ok: ymd(on) >= ymd(today) && (r.last || '') < ymd(on) && isOpen(on) };
+    }).filter(function (r) { return r.ok; });
+  }
+
+  /* ---- Agendas: one line each, with any "(20 min)" read as its time. ---- */
+  function agendaItems(text) {
+    return String(text || '').split(/\n+/).map(function (l) { return l.replace(/^[\s•*\-–]+/, '').trim(); }).filter(Boolean).map(function (l) {
+      var m = /\(?\b(\d{1,3})\s*min(?:ute)?s?\b\)?/i.exec(l);
+      // Only a time in brackets comes out of the wording: "spend 5 mins on X" still needs it.
+      return { title: m && /^\(.*\)$/.test(m[0]) ? l.replace(m[0], '').replace(/\s+/g, ' ').trim() || l : l, minutes: m ? Number(m[1]) : 0 };
+    });
+  }
+  function minutesText(o) {
+    var out = [o.title, o.date, ''];
+    o.items.forEach(function (it, i) {
+      out.push((i + 1) + '. ' + it.title);
+      if (it.notes) out.push(it.notes);
+      if (it.actions) out.push('Actions:', it.actions.split(/\n+/).filter(Boolean).map(function (a) { return '- ' + a; }).join('\n'));
+      out.push('');
+    });
+    return out.join('\n').trim();
+  }
+
   /* ---- Search: every word must appear; earlier and whole-word matches rank higher. ---- */
   function search(items, query, limit) {
     var words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -205,6 +285,7 @@
     ymd: ymd, parseYmd: parseYmd, addDays: addDays,
     parseCapture: parseCapture, rankTasks: rankTasks, groupTasks: groupTasks, suggestPlan: suggestPlan,
     coverSlots: coverSlots, coverOptions: coverOptions, suggestCover: suggestCover, coverText: coverText,
-    visitCoverage: visitCoverage, briefingText: briefingText, search: search
+    visitCoverage: visitCoverage, briefingText: briefingText, search: search,
+    weekLoad: weekLoad, commonFree: commonFree, emptyDays: emptyDays, dueRepeats: dueRepeats, agendaItems: agendaItems, minutesText: minutesText
   };
 })(typeof window !== 'undefined' ? window : this);

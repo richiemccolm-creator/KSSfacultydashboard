@@ -308,7 +308,8 @@
     paint($('dbNow'), '<div class="db-now"><div class="db-big">' + big + '<small>' + unit + '</small></div>' +
       '<div class="db-now-text"><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (after ? '<p>' + esc(after) + '</p>' : '') + '</div></div>' +
       '<div class="db-hours"><div class="db-line-head"><h2>' + (d.live ? 'My day' : 'My ' + esc(d.day)) + '</h2><p>' + esc(summary) + '</p>' +
-      (open && data.store && data.tasks ? '<button type="button" class="db-btn db-btn-sm" data-suggest data-fk="suggest">Suggest a plan</button>' : '') + '</div>' +
+      '<span class="db-line-btns">' + (open && data.store && data.tasks ? '<button type="button" class="db-btn db-btn-sm" data-suggest data-fk="suggest">Suggest a plan</button>' : '') +
+      (window.FHDash ? window.FHDash.dayButton(d) : '') + '</span></div>' +
       '<div class="db-track"><div class="db-ruler" aria-hidden="true" style="--n:' + span / 5 + '"></div><ol>' + blocks + '</ol>' +
       (showHead ? '<div class="db-playhead" aria-hidden="true" style="left:' + pct(d.mins) + '"><span>' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</span></div>' : '') + '</div></div>');
     if (window.FHDash) window.FHDash.tick(d);
@@ -633,7 +634,8 @@
     var prep = String(m.preparation || '').split(/[;\n]+/).map(function (s) { return s.replace(/^[•\-\s]+/, '').trim(); }).filter(Boolean);
     var n = daysUntil(m.date);
     el.innerHTML = '<div class="db-meet-top"><div class="db-datebox"><small>' + d.toLocaleDateString('en-GB', { weekday: 'short' }) + '</small><b>' + d.getDate() + '</b><small>' + d.toLocaleDateString('en-GB', { month: 'short' }) + '</small></div>' +
-      '<div><div class="db-meet-title">' + esc(m.title) + '</div><div class="db-meet-meta">' + esc(m.code || '') + (n === 0 ? ', today' : ', in ' + plural(n, 'day')) + (m.lead ? ', led by ' + esc(m.lead) : '') + '</div></div></div>' +
+      '<div><div class="db-meet-title">' + esc(m.title) + '</div><div class="db-meet-meta">' + esc(m.code || '') + (n === 0 ? ', today' : ', in ' + plural(n, 'day')) + (m.lead ? ', led by ' + esc(m.lead) : '') + '</div></div>' +
+      '<button type="button" class="db-btn db-btn-sm' + (n === 0 ? ' db-btn-lime' : ' db-btn-well') + '" data-run-meeting data-fk="run">' + (n === 0 ? 'Run it' : 'Agenda') + '</button></div>' +
       '<h3 class="db-sub">To prepare</h3>' +
       (prep.length ? '<ul class="db-list">' + prep.slice(0, 5).map(function (x) { return taskLine(x, 'Prepare for ' + (m.code || 'meeting') + ': ' + x); }).join('') + '</ul>'
         : '<p class="db-note">Nothing listed in the planner for this one yet.</p>');
@@ -779,6 +781,9 @@
     return ds.getWithVersion(STORE_KEY).then(function (row) {
       var next = { version: 1, plan: {}, later: {} };
       var had = row.data || {};
+      next.repeats = (had.repeats || []).slice();
+      next.started = had.started || '';
+      next.wrapped = had.wrapped || '';
       Object.keys(had.plan || {}).forEach(function (d) { if (d >= ymd(addDays(new Date(), -7))) next.plan[d] = had.plan[d]; });
       Object.keys(had.later || {}).forEach(function (k) { if (had.later[k] > today) next.later[k] = had.later[k]; });
       fn(next);
@@ -892,6 +897,7 @@
       var d = new Date();
       $('dbUpdated').textContent = 'Updated ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
       renderAll();
+      window.FHDash.loaded(first);
       if (first) {
         revealNow();
         setTimeout(function () { $('dbTiles').classList.add('is-in'); }, 700);
@@ -959,6 +965,7 @@
   }
   function addTask(text) {
     var got = C.parseCapture(text, new Date());
+    if (got.repeat) return window.FHDash.addRepeat(got);
     return changeTasks(function () {
       return window.TeacherTasksService.addTask('todo', { title: got.title, dueDate: got.date || null, priority: got.high ? 'high' : 'normal' });
     }, 'Task added' + (got.date ? ', due ' + dayLabel(got.date).replace(/^T/, 't') : '') + '.');
@@ -1017,20 +1024,23 @@
   });
   $('dbNow').addEventListener('click', function (e) {
     var slot = e.target.closest('[data-plan]');
-    if (slot) window.FHDash.openPlan(Number(slot.getAttribute('data-plan')));
+    var ritual = e.target.closest('[data-ritual]');
+    if (ritual) window.FHDash.openRitual(ritual.getAttribute('data-ritual'));
+    else if (slot) window.FHDash.openPlan(Number(slot.getAttribute('data-plan')));
     else if (e.target.closest('[data-suggest]')) suggestDay();
   });
   function suggestDay() {
+    var idle = Promise.resolve(false);
     var d = myDay();
-    if (!d || !data.tasks || !data.store) { toast('Your tasks haven’t loaded yet.'); return; }
+    if (!d || !data.tasks || !data.store) { toast('Your tasks haven’t loaded yet.'); return idle; }
     var free = d.free.filter(function (s) { return !s.past; }).map(function (s) { return s.p; });
     var old = planFor(d.iso);
     // Ids that no longer lead anywhere should not hold a period.
     var clean = {};
     Object.keys(old).forEach(function (p) { var ids = old[p].filter(planItem); if (ids.length) clean[p] = ids; });
     var next = C.suggestPlan(free, clean, data.tasks, ymd(new Date()));
-    if (JSON.stringify(next) === JSON.stringify(clean)) { toast(free.length ? 'No more open tasks to plan in.' : 'No free periods left to plan.'); return; }
-    changeStore(function (st) { st.plan[d.iso] = next; }).then(function (ok) {
+    if (JSON.stringify(next) === JSON.stringify(clean)) { toast(free.length ? 'No more open tasks to plan in.' : 'No free periods left to plan.'); return idle; }
+    return changeStore(function (st) { st.plan[d.iso] = next; }).then(function (ok) {
       if (ok) toast('Planned, most pressing first.', function () { changeStore(function (st) { st.plan[d.iso] = old; }); });
     });
   }
@@ -1160,6 +1170,8 @@
     longDate: longDate, shortDate: shortDate, dayLabel: dayLabel, safe: safe,
     boardDate: boardDate, nextSchoolDay: nextSchoolDay, isSchoolDay: isSchoolDay, myDay: myDay, codeAt: codeAt, upcoming: upcoming, nextMeeting: nextMeeting,
     planItem: planItem, planFor: planFor, setPlan: setPlan, schoolWork: schoolWork, suggestDay: suggestDay,
+    isHolidayEvent: isHolidayEvent, closedReason: closedReason, calendarEvents: calendarEvents, kindOf: kindOf, coverOn: coverOn, coverCode: coverCode,
+    changeStore: changeStore, changeTasks: changeTasks, updateTask: updateTask,
     addTask: addTask, finishTask: finishTask, load: load, renderNow: renderNow, renderBoard: renderBoard,
     showTask: function (id) {
       openTask = id;
@@ -1180,7 +1192,9 @@
       $('dbBoardTitle').scrollIntoView({ block: 'center' });
     },
     // Replaced by the tools once they load.
-    tick: function () {}
+    tick: function () {},
+    loaded: function () {},
+    dayButton: function () { return ''; }
   };
 
   renderHead();

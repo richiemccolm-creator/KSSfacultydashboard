@@ -487,6 +487,13 @@
   window.addEventListener('focus', pull);
   window.setInterval(pull, PULL_EVERY_MS);
 
+  function change(id, fn) {
+    var tasks = read(K.tasks, []);
+    tasks.forEach(function (row) { if (row.id === id) fn(row); });
+    saveTasks(tasks);
+    render();
+  }
+
   window.SchoolWorkHome = {
     render: init,
     TERMS: TERMS,
@@ -499,11 +506,7 @@
       render();
       return when;
     },
-    setDone: function (id, done) {
-      var tasks = read(K.tasks, []);
-      tasks.forEach(function (row) { if (row.id === id) row.completed = !!done; });
-      saveTasks(tasks);
-      render();
-    }
+    setDone: function (id, done) { change(id, function (row) { row.completed = !!done; }); },
+    moveTo: function (id, dayIso) { change(id, function (row) { row.date = dayIso; }); }
   };
 })();

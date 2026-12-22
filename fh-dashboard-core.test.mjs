@@ -88,4 +88,30 @@ test('search', () => {
   assert.deepEqual(plain(C.search(items, 'calendar').map(i => i.label)), ['Calendar', 'Open calendar', 'Tasks']);
   assert.equal(C.search(items, 'calendar zebra').length, 0);
 });
+test('repeating tasks are read, and made once a week on an open day', () => {
+  assert.deepEqual(cap('Check registers every friday !'), { title: 'Check registers', date: '', high: true, repeat: 5 });
+  assert.equal(cap('Every friday').repeat, undefined);
+  assert.equal(cap('Rest every sunday').repeat, undefined);
+  const r = [{ id: 'a', title: 'A', day: 5, last: '' }, { id: 'b', title: 'B', day: 1, last: '' }, { id: 'c', title: 'C', day: 5, last: '2027-01-15' }, { id: 'd', title: 'D', day: 2, last: '2027-01-05' }];
+  assert.deepEqual(plain(C.dueRepeats(r, TUE, () => true)).map(x => [x.id, x.date]), [['a', '2027-01-15'], ['d', '2027-01-12']]);
+  assert.equal(C.dueRepeats(r, TUE, () => false).length, 0);
+  assert.equal(C.dueRepeats(r, new Date(2027, 0, 17), () => true).length, 0, 'Sunday belongs to the week just gone');
+});
+test('weeks ahead', () => {
+  const ev = ['2027-01-11', '2027-01-17', '2027-01-13', '2027-01-18', '2027-02-01'].map(date => ({ date, k: 'x' }));
+  const w = plain(C.weekLoad(ev, new Date(2027, 0, 11), 4, e => e.k, d => C.ymd(d) >= '2027-01-25' && C.ymd(d) <= '2027-01-29'));
+  assert.deepEqual(w.map(x => [x.from, x.events.length, x.shut, x.busy]), [['2027-01-11', 3, 0, true], ['2027-01-18', 1, 0, false], ['2027-01-25', 0, 5, false], ['2027-02-01', 1, 0, false]]);
+  assert.equal(w[0].events[1].date, '2027-01-13');
+});
+test('a time everyone is free', () => {
+  const s = [{ short: 'One', week: { Monday: { 1: '1A' } } }, { short: 'Two', week: { Monday: { 2: '' }, Friday: { 1: '2B' } } }];
+  const f = plain(C.commonFree(s, ['Monday', 'Friday'], () => 2));
+  assert.deepEqual(f.Monday, { 1: { busy: ['One'], free: 1, all: false }, 2: { busy: [], free: 2, all: true } });
+  assert.deepEqual(plain(C.emptyDays(s, ['Monday', 'Friday'])), [{ short: 'One', day: 'Friday' }, { short: 'Two', day: 'Monday' }]);
+  assert.equal(C.commonFree([], ['Monday'], () => 1).Monday[1].all, false);
+});
+test('agendas and minutes', () => {
+  assert.deepEqual(plain(C.agendaItems('• Results\n\n- Review time (30 min) quietly\nAdmin 5 mins')), [{ title: 'Results', minutes: 0 }, { title: 'Review time quietly', minutes: 30 }, { title: 'Admin 5 mins', minutes: 5 }]);
+  assert.equal(C.minutesText({ title: 'DM 9', date: 'Today', items: [{ title: 'Results', notes: 'Good', actions: 'Print\nSend' }, { title: 'AOB' }] }), 'DM 9\nToday\n\n1. Results\nGood\nActions:\n- Print\n- Send\n\n2. AOB');
+});
 console.log(passed + ' passed');
