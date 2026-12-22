@@ -78,6 +78,7 @@ window.FH_NAV = {
         { id: 'tracking-export', label: 'Export all tracking', desc: 'One Excel file of every tracker, for all staff. Admin only.', href: 'tracker_export.html', icon: 'backup', adminOnly: true },
         // Opens on its own: pupil names are read there, so it must not share a page with the hub's scripts or database.
         { id: 'tracker-setup', label: 'Tracker Setup', desc: 'Make the Drama, Art and Photography trackers from the class list. Admin only.', href: 'tracker-setup.html', icon: 'sheet', adminOnly: true, newTab: true },
+        { id: 'senior-setup', label: 'Senior Phase Setup', desc: 'Make the Senior Phase tracker from online results and the class list. Admin only.', href: 'senior-setup.html', icon: 'sheet', adminOnly: true, newTab: true },
         { id: 'tracking-online', label: 'Online tracking', desc: 'The earlier tracking hub, built from scores entered online.', href: 'fh_tracking_online.html', icon: 'quality' }
       ]
     }

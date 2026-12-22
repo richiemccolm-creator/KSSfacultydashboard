@@ -149,7 +149,7 @@
   }
 
   function trackingSheet(db, enrolments, tps) {
-    var tail = ['Prelim marks', 'Prelim %', 'Prelim grade', 'Working grade', 'Target', 'Risk'];
+    var tail = ['Prelim marks', 'Prelim %', 'Prelim grade', 'Working grade', 'Target', 'Risk', 'Estimate'];
     var head1 = ['Pupil', 'Year', 'Class', 'Course', 'Level', 'Teacher',
       'S3 Exam', '', '', 'S3 baseline', '', '', '', '',
       'Prior', 'Pathway', 'EOY att', 'Concern'];
@@ -163,7 +163,7 @@
     tps.forEach(function() {
       head2.push('Att', 'WG', 'Eff', 'Beh');
     });
-    head2 = head2.concat(['', '', '', '', '', '']);
+    head2 = head2.concat(['', '', '', '', '', '', '']);
     var rows = [head1, head2];
 
     sortedEnrolments(db, enrolments).forEach(function(en) {
@@ -213,7 +213,8 @@
         cell(prelim.grade),
         cell(en.latest_working_grade),
         cell(en.target_grade),
-        cell(en.risk_status)
+        cell(en.risk_status),
+        cell(en.final_estimate)
       );
       rows.push(row);
     });
@@ -230,7 +231,7 @@
       merges.push({ s: { r: 0, c: col }, e: { r: 0, c: col + 3 } });
       col += 4;
     });
-    for (var t = 0; t < 6; t++) {
+    for (var t = 0; t < 7; t++) {
       merges.push({ s: { r: 0, c: col + t }, e: { r: 1, c: col + t } });
     }
     return { aoa: rows, merges: merges };
