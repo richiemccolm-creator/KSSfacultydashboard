@@ -235,7 +235,8 @@ html[data-cal-embed="1"] .section-title{margin-bottom:10px}
 </div>
 <label class="form-desc-label" for="eventDescription">Description <span style="font-weight:400">(optional)</span></label>
 <textarea id="eventDescription" class="form-desc" rows="3" placeholder="Details staff see when they tap the event…"></textarea>
-<button id="addEventBtn" onclick="addEvent()">Add Event</button>
+<label id="shareRow" style="display:none;align-items:center;gap:8px;min-height:44px;font-size:.85rem;cursor:pointer"><input type="checkbox" id="shareEvent" style="width:18px;height:18px" onchange="syncShare()"> Show this to everyone. Leave it unticked and only you can see it.</label>
+<button id="addEventBtn" onclick="addEvent()">Add to my calendar</button>
 <button id="updateEventBtn" onclick="updateEvent()" style="display:none;background:#0369a1">Update Event</button>
 <button id="cancelEditBtn" onclick="cancelEdit()" style="display:none;background:#64748b">Cancel</button>
 </div>
@@ -374,21 +375,31 @@ return eventsCache;
 function canManageSharedCalendar(){
 return !!window.__authGuardCanManageSchool||!!window.__authGuardIsAdmin||!!window.__authGuardIsFacultyHead;
 }
-function saveEvents(e){
+/* Save one change. Entries are private unless source is "shared"; no other entry is touched. */
+var savingEvent=false;
+function changeEvent(before,after,done){
+if(savingEvent)return;
+savingEvent=true;
+var job;
+if(window.DataService&&typeof DataService.changeCalendarEvent==="function"){
+job=DataService.changeCalendarEvent(before,after).then(function(){return loadEvents();});
+}else{
+eventsCache=getEvents().filter(function(e){return e!==before;}).concat(after?[after]:[]);
+storeLocal(eventsCache);
+job=Promise.resolve();
+}
+job.then(function(){if(after||editingEvent===before)cancelEdit();render();showToast(done);}).catch(function(err){
+showToast((err&&err.message)||"That didn\u2019t save. Try again.");
+}).then(function(){savingEvent=false;});
+}
+function storeLocal(e){
 eventsCache=e;
-if(!window.DataService){try{localStorage.setItem(storageKey,JSON.stringify(e));}catch(x){}return;}
-var shared=(e||[]).filter(function(ev){return ev.source==="shared";});
-var personal=(e||[]).filter(function(ev){return ev.source==="personal"||!ev.source;}).map(function(ev){
-  var o={title:ev.title,date:ev.date,category:ev.category||"general"};
-  var d=(ev.description!=null&&String(ev.description).trim()!=="")?String(ev.description).trim():"";
-  if(d)o.description=d;
-  return o;
-});
-var isAdmin=canManageSharedCalendar();
-var promises=[];
-if(isAdmin){promises.push(DataService.setSharedCalendarEvents(shared).catch(function(){}));}
-promises.push(DataService.set(storageKey,personal).catch(function(){}));
-Promise.all(promises).catch(function(){});
+try{localStorage.setItem(storageKey,JSON.stringify(e));}catch(x){}
+}
+function wantsShared(){return canManageSharedCalendar()&&document.getElementById("shareEvent").checked;}
+function syncShare(){
+document.getElementById("shareRow").style.display=canManageSharedCalendar()?"flex":"none";
+document.getElementById("addEventBtn").textContent=wantsShared()?"Add for everyone":"Add to my calendar";
 }
 
 function showToast(msg){
@@ -403,8 +414,8 @@ function showToast(msg){
   loadEvents().then(function(){render();if(btn)btn.disabled=false;});
  }else{
   var st=getEvents();
-  if(st.length===0){saveEvents(defaultEvents);}
-  else{var titles=st.map(function(e){return e.title+e.date;});defaultEvents.forEach(function(ev){if(titles.indexOf(ev.title+ev.date)===-1)st.push(ev);});saveEvents(st);}
+  if(st.length===0){storeLocal(defaultEvents);}
+  else{var titles=st.map(function(e){return e.title+e.date;});defaultEvents.forEach(function(ev){if(titles.indexOf(ev.title+ev.date)===-1)st.push(ev);});storeLocal(st);}
   render();
   if(btn)btn.disabled=false;
  }
@@ -459,31 +470,16 @@ var date=document.getElementById("date").value;
 var category=document.getElementById("category").value;
 var descriptionRaw=(document.getElementById("eventDescription").value||"").trim();
 if(!title||!date){showToast("Enter an event title and date.");return;}
-var source=canManageSharedCalendar()?"shared":"personal";
-var events=getEvents();
-var ev={title:title,date:date,category:category||"general",source:source};
+var shared=wantsShared();
+var ev={title:title,date:date,category:category||"general",source:shared?"shared":"personal"};
 if(descriptionRaw)ev.description=descriptionRaw;
-events.push(ev);
-saveEvents(events);
-render();
-document.getElementById("title").value="";
-document.getElementById("date").value="";
-var ed=document.getElementById("eventDescription");if(ed)ed.value="";
-showToast("Event added to "+(source==="shared"?"shared calendar (visible to all).":"your calendar."));
+changeEvent(null,ev,shared?"Added for everyone.":"Added to your calendar. Only you can see it.");
 }
 function deleteEvent(ev){
 var canDel=ev.source==="personal"||ev.source===undefined||(ev.source==="shared"&&canManageSharedCalendar());
 if(!canDel){showToast("Only school managers can delete shared events.");return;}
-if(!confirm("Delete this event?"))return;
-var events=getEvents().filter(function(e){
-if(e.source==="shared"&&e.id)return e.id!==ev.id;
-if(e.source==="personal"||!e.source)return!(e.title===ev.title&&e.date===ev.date&&(e.category||"general")===(ev.category||"general"));
-return true;
-});
-saveEvents(events);
-if(editingEvent&&(editingEvent.title===ev.title&&editingEvent.date===ev.date))cancelEdit();
-render();
-showToast("Event deleted.");
+if(!confirm(ev.source==="shared"?"Delete this event for everyone?":"Delete this event?"))return;
+changeEvent(ev,null,"Event deleted.");
 }
 function editEvent(ev){
 var canEdit=ev.source==="personal"||ev.source===undefined||(ev.source==="shared"&&canManageSharedCalendar());
@@ -493,6 +489,7 @@ document.getElementById("title").value=ev.title||"";
 document.getElementById("date").value=ev.date||"";
 document.getElementById("category").value=ev.category||"general";
 var ed=document.getElementById("eventDescription");if(ed)ed.value=ev.description||"";
+document.getElementById("shareEvent").checked=ev.source==="shared";
 document.getElementById("addEventBtn").style.display="none";
 document.getElementById("updateEventBtn").style.display="inline-block";
 document.getElementById("cancelEditBtn").style.display="inline-block";
@@ -502,6 +499,8 @@ editingEvent=null;
 document.getElementById("title").value="";
 document.getElementById("date").value="";
 var ed0=document.getElementById("eventDescription");if(ed0)ed0.value="";
+document.getElementById("shareEvent").checked=false;
+syncShare();
 document.getElementById("addEventBtn").style.display="inline-block";
 document.getElementById("updateEventBtn").style.display="none";
 document.getElementById("cancelEditBtn").style.display="none";
@@ -513,20 +512,10 @@ var date=document.getElementById("date").value;
 var category=document.getElementById("category").value;
 var descriptionRaw=(document.getElementById("eventDescription").value||"").trim();
 if(!title||!date){showToast("Enter an event title and date.");return;}
-var events=getEvents();
-var idx=events.findIndex(function(e){
-if(e.source==="shared"&&e.id)return e.id===editingEvent.id;
-return e===editingEvent||(e.title===editingEvent.title&&e.date===editingEvent.date&&(e.category||"general")===(editingEvent.category||"general"));
-});
-if(idx>=0){
-var next={title:title,date:date,category:category||"general",source:editingEvent.source||"personal",id:editingEvent.id};
+var shared=canManageSharedCalendar()?wantsShared():editingEvent.source==="shared";
+var next={title:title,date:date,category:category||editingEvent.category||"general",source:shared?"shared":"personal"};
 if(descriptionRaw)next.description=descriptionRaw;
-events[idx]=next;
-saveEvents(events);
-showToast("Event updated.");
-}
-cancelEdit();
-render();
+changeEvent(editingEvent,next,shared?"Updated for everyone.":"Updated. Only you can see it.");
 }
 
 function updateListTitles(){
@@ -566,7 +555,7 @@ const canEdit=e.source==="personal"||e.source===undefined||(e.source==="shared"&
 const div=document.createElement("div");
 div.className="event"+(eventOnOrAfterLocalToday(e.date)?"":" event-past");
 div.dataset.eventIdx=i;
-div.innerHTML='<span>'+escapeHtml(e.title)+' — '+escapeHtml(e.date)+'</span><span class="badge '+e.category+'">'+escapeHtml(catLabels[e.category]||e.category)+'</span>'+(canEdit?'<div class="event-actions"><button class="btn-edit" type="button" onclick="event.stopPropagation();editEventByIdx('+i+')">Edit</button><button class="btn-del" type="button" onclick="event.stopPropagation();deleteEventByIdx('+i+')">Delete</button></div>':'');
+div.innerHTML='<span>'+escapeHtml(e.title)+' — '+escapeHtml(e.date)+(e.source==="personal"?' <small>(only you)</small>':'')+'</span><span class="badge '+e.category+'">'+escapeHtml(catLabels[e.category]||e.category)+'</span>'+(canEdit?'<div class="event-actions"><button class="btn-edit" type="button" onclick="event.stopPropagation();editEventByIdx('+i+')">Edit</button><button class="btn-del" type="button" onclick="event.stopPropagation();deleteEventByIdx('+i+')">Delete</button></div>':'');
 div.addEventListener("click",function(ev){
 if(ev.target.closest&&ev.target.closest(".event-actions"))return;
 openEventDetailModal([e]);
@@ -700,6 +689,7 @@ cal.appendChild(monthDiv);
 }
 
 function render(){
+syncShare();
 updateListTitles();
 snapshot();
 upcoming();

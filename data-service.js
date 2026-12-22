@@ -1086,27 +1086,85 @@
       });
     },
 
-    setSharedCalendarEvents: function(events) {
-      if (!useSupabase()) return Promise.reject(new Error('Supabase required'));
-      var rows = (events || []).map(function(e) {
-        var desc = e.description;
-        if (desc == null || String(desc).trim() === '') desc = null;
-        else desc = String(desc).trim();
-        return {
-          title: e.title || '',
-          date: e.date || '',
-          category: e.category || 'general',
-          description: desc
-        };
-      });
-      return window.supabase.from('shared_calendar_events').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        .then(function() {
-          if (rows.length === 0) return;
-          return window.supabase.from('shared_calendar_events').insert(rows);
-        })
-        .then(function(r) {
-          if (r && r.error) throw r.error;
+    /**
+     * Add, change, move or delete one calendar entry without touching any other.
+     * source 'shared' is everyone's calendar; anything else is only the signed-in user's.
+     * before null adds, after null deletes. A move saves the new copy before removing the
+     * old one, so a failure part way can leave two copies but never none.
+     */
+    changeCalendarEvent: function(before, after) {
+      var self = this;
+      var KEY = 'academicCalendarEvents';
+      function isShared(e) { return !!e && e.source === 'shared'; }
+      function clean(e) {
+        var out = { title: String(e.title || '').trim(), date: String(e.date || '').slice(0, 10), category: e.category || 'general' };
+        var desc = String(e.description == null ? '' : e.description).trim();
+        if (desc) out.description = desc;
+        return out;
+      }
+      function changeMine(fn, retried) {
+        return self.getWithVersion(KEY).then(function(row) {
+          var list = Array.isArray(row.data) ? row.data.slice() : [];
+          return self.setIfUnchanged(KEY, fn(list), row.updatedAt).catch(function(err) {
+            if (err && err.code === 'conflict' && !retried) return changeMine(fn, true);
+            throw err;
+          });
         });
+      }
+      function indexOfMine(list, e) {
+        var want = clean(e);
+        for (var i = 0; i < list.length; i++) {
+          var x = clean(list[i] || {});
+          if (x.title === want.title && x.date === want.date && x.category === want.category) return i;
+        }
+        return -1;
+      }
+      function sharedRow(e) { var row = clean(e); row.description = row.description || null; return row; }
+      function gone() { return new Error('That entry has changed or gone. Refresh and try again.'); }
+      function one(query) {
+        return ensureSessionForMutations().then(query).then(function(r) {
+          if (r.error) throw r.error;
+          if (!r.data || !r.data.length) throw gone();
+          return r.data[0];
+        });
+      }
+      var table = function() { return window.supabase.from('shared_calendar_events'); };
+
+      if (after && (!clean(after).title || !clean(after).date)) return Promise.reject(new Error('Enter a title and a date.'));
+      if ((isShared(before) || isShared(after)) && !useSupabase()) return Promise.reject(new Error('Sign in to change the shared calendar.'));
+      if (isShared(before) && !before.id && !isShared(after)) return Promise.reject(new Error('This date is built in to the calendar, so it can\u2019t be removed here.'));
+
+      if (before && after && isShared(before) && isShared(after) && before.id) {
+        return one(function() { return table().update(sharedRow(after)).eq('id', before.id).select('id'); });
+      }
+      if (before && after && !isShared(before) && !isShared(after)) {
+        return changeMine(function(list) {
+          var i = indexOfMine(list, before);
+          if (i === -1) throw gone();
+          list[i] = clean(after);
+          return list;
+        });
+      }
+      var saved = !after ? Promise.resolve()
+        : isShared(after) ? one(function() { return table().insert(sharedRow(after)).select('id'); }).then(function(row) {
+          // Nobody needs telling about a date they have just added themselves.
+          return self.markNotificationsRead([{ item_type: 'calendar_event', item_id: row.id }]).catch(function() {});
+        })
+        : changeMine(function(list) { return list.concat(clean(after)); });
+      return saved.then(function() {
+        if (!before || (isShared(before) && !before.id)) return null;
+        if (isShared(before)) return one(function() { return table().delete().eq('id', before.id).select('id'); });
+        return changeMine(function(list) {
+          var i = indexOfMine(list, before);
+          if (i !== -1) list.splice(i, 1);
+          return list;
+        });
+      });
+    },
+
+    // Replaced by changeCalendarEvent. Out-of-date copies of a page must not rewrite everyone's calendar.
+    setSharedCalendarEvents: function() {
+      return Promise.reject(new Error('This page is out of date. Refresh it and try again.'));
     },
 
     getCalendarMerged: function() {

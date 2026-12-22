@@ -34,7 +34,7 @@ body:has(.db){background:var(--canvas)}
 .db-btn:active{transform:scale(.97)}
 :is(.db,.db-dialog) .db-btn-primary{background:var(--ink);color:var(--on-ink)}
 :is(.db,.db-dialog) .db-btn-lime{background:var(--lime);color:var(--on-lime)}
-.db-btn-icon{width:30px;padding:0}
+.db-btn-icon{flex:none;width:30px;padding:0}
 .db-btn-icon svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .db-btn-icon.is-busy svg{animation:db-spin .9s linear infinite}
 .db-btn-sm{min-height:26px;padding:0 11px;font-size:.75rem}
@@ -50,7 +50,7 @@ body:has(.db){background:var(--canvas)}
 .db-ticks .is-over{background:var(--red)}
 
 /* Top line */
-.db-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,420px) minmax(0,1fr);align-items:center;gap:16px;padding:0 4px}
+.db-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,360px) minmax(min-content,1fr);align-items:center;gap:16px;padding:0 4px}
 .db-search{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:0 8px 0 13px;border:0;border-radius:99px;background:var(--panel);box-shadow:var(--lift);color:var(--ink-2);font-size:.875rem;text-align:left;cursor:text}
 .db-search span{flex:1}
 .db-search svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -127,6 +127,8 @@ body:has(.db){background:var(--canvas)}
 .db-slot.is-now .db-slot-top,.db-slot.is-now .db-slot-top b{color:inherit}
 .db-slot.s-free.is-now{border:0;background:var(--lime);color:var(--on-lime)}
 .db-slot.s-free.is-now :is(strong,.db-slot-add,.db-slot-item){color:var(--on-lime)}
+/* While a task is being dragged, My day stays in view wherever the page is scrolled. */
+.db-band.is-dropping{position:sticky;top:8px;z-index:20}
 .is-dropping .db-slot.s-free:not(.is-past){border-color:var(--lime);background:rgba(214,227,74,.14)}
 .db-playhead{position:absolute;top:-1px;height:14px;width:2px;margin-left:-1px;background:var(--lime);pointer-events:none}
 .db-playhead span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:1px 8px;border-radius:99px;background:var(--lime);color:var(--on-lime);font-size:.75rem;font-weight:500}
@@ -177,6 +179,40 @@ body:has(.db){background:var(--canvas)}
 .db-free{padding:2px 9px;border-radius:99px;background:var(--lime);color:var(--on-lime);font-size:.75rem;font-weight:500}
 .db-legend{display:flex;gap:12px;margin-left:auto;font-size:.75rem}
 .db-legend span::before,.db-key span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:3px;background:var(--on)}
+
+/* Notifications: one row that is only there when something is waiting */
+.db-notes{display:flex;align-items:center;gap:14px;min-width:0}
+.db-notes h2{flex:none;display:grid;justify-items:start;gap:4px;padding-left:2px}
+.db-notes h2 .db-count{margin-left:0}
+.db-notes .db-nt{cursor:pointer}
+.db-notes-list{display:flex;gap:8px;min-width:0;flex:1;margin:0;padding:1px 1px 5px;list-style:none;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--tick) transparent}
+.db-nt{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:repeat(3,auto);align-content:center;align-items:start;gap:1px 10px;flex:1 0 262px;max-width:420px;padding:6px 9px;border-radius:12px;background:var(--panel);box-shadow:var(--lift);line-height:1.3}
+.db-nt > *{grid-column:1;min-width:0}
+.db-nt-tag{overflow:hidden;font-size:.75rem;color:var(--ink-2);white-space:nowrap;text-overflow:ellipsis}
+.is-request .db-nt-tag::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--red)}
+.db-nt-title{font-size:.8125rem;font-weight:500}
+.db-nt-text{font-size:.75rem;color:var(--ink-2)}
+.db-nt-title,.db-nt-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;overflow-wrap:anywhere}
+.is-postit .db-nt-title{-webkit-line-clamp:2}
+.db-nt > .db-nt-acts{grid-column:2;grid-row:1/4;align-self:center;display:flex;flex-direction:column;gap:4px}
+.db-nt-acts .db-btn:not(.db-btn-primary){background:var(--well)}
+@media (min-width:761px){.db-notes .db-nt-acts .db-btn{min-height:25px;padding-top:0;padding-bottom:0}}
+/* Post-its keep their paper colour, and dark writing, in both themes. */
+.db-nt.is-postit{--ink:#15181d;--ink-2:#3d444e;--note:#fbe98a;background:var(--note);color:var(--ink);border-bottom-right-radius:22px 9px}
+.db-nt.is-mint{--note:#bfe8cf}
+.db-nt.is-sky{--note:#c3def5}
+.db-nt.is-peach{--note:#fcd3b4}
+.db-nt.is-rose{--note:#f8c9d4}
+.is-postit .db-nt-acts .db-btn:not(.db-btn-primary){background:rgba(255,255,255,.72);color:#15181d;box-shadow:none}
+.is-postit .db-nt-acts .db-btn[aria-pressed="true"]{background:#15181d;color:#fff}
+.db-dialog .db-notes-list{flex-direction:column;overflow:visible}
+.db-dialog .db-nt{flex:none;max-width:none;padding:9px 11px;box-shadow:none}
+.db-dialog .db-nt-tag{white-space:normal}
+.db-dialog .db-nt:not(.is-postit){background:var(--well)}
+.db-dialog .db-nt:not(.is-postit) .db-btn:not(.db-btn-primary){background:var(--raise)}
+.db-dialog :is(.db-nt-title,.db-nt-text){-webkit-line-clamp:none;display:block}
+.db-bell{position:relative}
+.db-bell b{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:99px;background:var(--red);color:var(--on-ink);font-size:.75rem;font-weight:500;line-height:18px;text-align:center}
 
 /* Needs your attention: white cards in a grey tray */
 .db .db-tray{background:var(--tray)}
@@ -293,6 +329,26 @@ button.db-day{cursor:pointer}
 .db-ag-date::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--on);vertical-align:.06em}
 .db-ag-title{overflow-wrap:anywhere}
 .db-ag-in{font-size:.75rem;color:var(--ink-3);white-space:nowrap}
+
+/* The user's own entries: a ring where everyone's dates have a dot */
+.db-key .is-mine::before,.db-dots .is-mine,.db-agenda .is-mine .db-ag-date::before,.db-wk-ev.is-mine::before{box-sizing:border-box;border:1.5px solid var(--on);background:none!important}
+.db-dots .is-mine{width:5px;height:5px;border-width:1px}
+.db-ag-title button{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.db-ag-title small,.db-rows small{font-size:.75rem;color:var(--ink-3)}
+.db-ag-title small{white-space:nowrap}
+.db-agenda-head{gap:8px}
+.db-agenda-head [data-cal-add]{margin-left:auto}
+.db-agenda-head .db-link{margin-left:0}
+.db-event{display:grid;gap:11px;padding-top:4px}
+.db-event label{display:grid;gap:4px;min-width:0;font-size:.75rem;color:var(--ink-2)}
+.db-event-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.db-event :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:34px;padding:6px 11px;border:1px solid transparent;border-radius:10px;background:var(--well);color:var(--ink);font:400 .875rem var(--ui)}
+.db-event textarea{resize:vertical}
+.db-event :is(select,textarea):focus{outline:2px solid var(--ink)}
+.db-event .db-event-share{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:11px;padding:10px 12px;border-radius:10px;background:var(--well);cursor:pointer}
+.db-event-share input{width:17px;height:17px;margin:0;accent-color:var(--ink)}
+.db-event-share b{display:block;font-size:.8125rem;font-weight:500;color:var(--ink)}
+.db-dlg-foot [data-remove]{margin-right:auto}
 
 /* Meeting and quality lines */
 .db-meet-top{display:flex;gap:10px;align-items:center}
@@ -420,16 +476,19 @@ button.db-day{cursor:pointer}
 /* ---- The next 12 weeks ---- */
 .db-ahead .db-card-head p{color:var(--ink-2)}
 .db-ahead .db-key{margin-left:auto}
-.db-weeks{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
-.db-wk{display:flex;flex-direction:column;width:100%;padding:5px 6px;border:0;border-radius:9px;background:var(--quiet);color:var(--ink-2);font-size:.75rem;text-align:left;cursor:pointer}
-.db-wk-stack{display:flex;flex-wrap:wrap-reverse;align-content:flex-start;gap:3px;height:36px;margin-bottom:5px}
-.db-wk-stack i{width:calc((100% - 6px)/3);height:9px;border-radius:3px;background:var(--on)}
-.db-wk-stack small{align-self:flex-end;font-size:.75rem}
-.db-wk-date{white-space:nowrap}
+.db-weeks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.db-wk{display:flex;flex-direction:column;gap:3px;width:100%;height:100%;padding:7px 9px 8px;border:0;border-radius:10px;background:var(--quiet);color:var(--ink);font-size:.75rem;line-height:1.3;text-align:left;cursor:pointer}
+.db-wk-date{display:flex;align-items:center;gap:7px;min-height:18px;margin-bottom:1px;font-size:.8125rem;font-weight:500}
+.db-wk-date b{padding:0 7px;border-radius:99px;background:var(--lime);color:var(--on-lime);font-size:.75rem;font-weight:500}
+.db-wk-date em{margin-left:auto;font-size:.75rem;font-style:normal;font-weight:400;color:var(--ink-2)}
+.db-wk-ev{display:grid;grid-template-columns:7px 24px minmax(0,1fr);gap:6px}
+.db-wk-ev::before{content:"";width:7px;height:7px;margin-top:.34em;border-radius:50%;background:var(--on)}
+.db-wk-ev small{font-size:.75rem;color:var(--ink-2)}
+.db-wk-ev > span{overflow-wrap:anywhere}
+.db-wk-more{padding-left:43px;color:var(--ink-2)}
+.db-wk-none{color:var(--ink-3)}
 .db-wk.is-shut{background:var(--hatch),var(--quiet)}
 .db-wk.is-busy{background:var(--well);box-shadow:inset 0 0 0 1.5px var(--ink)}
-.db-wk.is-busy .db-wk-date{color:var(--ink);font-weight:500}
-.db-wk.is-now .db-wk-date{align-self:flex-start;margin:0 -2px -1px;padding:0 7px;border-radius:99px;background:var(--lime);color:var(--on-lime);font-weight:500}
 
 /* ---- Rows with something to do on each, in dialogs ---- */
 .db-btn-well{background:var(--well);color:var(--ink)}
@@ -548,6 +607,7 @@ button.db-day{cursor:pointer}
   .db-todo li + li{margin-top:0}
 }
 @media (max-width:1100px){
+  .db-weeks{grid-template-columns:repeat(3,minmax(0,1fr))}
   .db-row-plan[data-n="2"]{grid-template-columns:minmax(0,1fr)}
   .db-band{grid-template-columns:minmax(0,1fr);gap:14px}
   .db-now{flex-direction:row;justify-content:flex-start;align-items:center;gap:22px}
@@ -586,7 +646,15 @@ button.db-day{cursor:pointer}
   .db .home-sw-form{grid-template-columns:minmax(0,1fr) auto}
   .db .home-sw-form input[type=text],.db .home-sw-submit{grid-column:1/-1}
   .db-dialog:not(.db-focus):not(.db-wall){max-height:calc(100dvh - 20px)}
-  .db-weeks{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .db-notes{flex-direction:column;align-items:stretch;gap:6px}
+  .db-notes h2{display:flex;align-items:center}
+  .db-notes-list{flex-direction:column}
+  .db-nt{flex:none;max-width:none}
+  .db-nt-acts .db-btn{min-width:44px}
+  .db-event :is(input:not([type=checkbox]),select,textarea){min-height:44px;font-size:1rem}
+  .db-ag-title button{min-height:28px}
+  .db-weeks{grid-template-columns:minmax(0,1fr)}
+  .db-wk{min-height:44px;font-size:.875rem}
   .db-ahead .db-card-head{flex-wrap:wrap}
   .db-rows li{flex-wrap:wrap;padding:8px 0}
   .db-rows li > span:not(.db-ag-date):not(.db-row-btns){flex:1 1 60%}

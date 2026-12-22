@@ -2242,14 +2242,8 @@ function adminUpdateSharedEvent() {
   var category = document.getElementById('admin-cal-category').value || 'general';
   var description = (document.getElementById('admin-cal-description') && document.getElementById('admin-cal-description').value || '').trim();
   if (!title || !date) { toast('Enter title and date'); return; }
-  var updated = adminSharedEvents.map(function(e) {
-    if (e.id === adminEditingEventId) {
-      return { id: e.id, title: title, date: date, category: category, source: 'shared', description: description };
-    }
-    return e;
-  });
-  DataService.setSharedCalendarEvents(updated).then(function() {
-    adminSharedEvents = updated;
+  var before = adminSharedEvents.find(function(e) { return e.id === adminEditingEventId; });
+  DataService.changeCalendarEvent(before, { title: title, date: date, category: category, source: 'shared', description: description }).then(function() {
     adminCancelEdit();
     renderAdminConsole();
     toast('Event updated — synced to all users');
@@ -2263,8 +2257,7 @@ function adminAddSharedEvent() {
   if (!title || !date) { toast('Enter title and date'); return; }
   var description = (document.getElementById('admin-cal-description') && document.getElementById('admin-cal-description').value || '').trim();
   var newEv = { title: title, date: date, category: category, source: 'shared', description: description };
-  var updated = adminSharedEvents.concat([newEv]);
-  DataService.setSharedCalendarEvents(updated).then(function() {
+  DataService.changeCalendarEvent(null, newEv).then(function() {
     document.getElementById('admin-cal-title').value = '';
     document.getElementById('admin-cal-date').value = '';
     var ad = document.getElementById('admin-cal-description');
@@ -2276,9 +2269,8 @@ function adminAddSharedEvent() {
 function adminDeleteSharedEvent(id) {
   if (!window.__authGuardIsAdmin || !window.DataService) return;
   if (!confirm('Remove this event from everyone\'s calendar?')) return;
-  var updated = adminSharedEvents.filter(function(e) { return e.id !== id; });
-  DataService.setSharedCalendarEvents(updated).then(function() {
-    adminSharedEvents = updated;
+  var before = adminSharedEvents.find(function(e) { return e.id === id; });
+  DataService.changeCalendarEvent(before, null).then(function() {
     renderAdminConsole();
     toast('Event removed — synced to all users');
   }).catch(function() { toast('Failed to remove event'); });

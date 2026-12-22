@@ -769,6 +769,14 @@
       els.launcher.hidden = false;
       updateBadge();
       startLive();
+      // ?chat=<id> opens that conversation, once.
+      var wanted = new URLSearchParams(location.search).get('chat');
+      if (wanted && chats.some(function(c) { return c.id === wanted; })) {
+        open(wanted);
+        var clean = new URL(location.href);
+        clean.searchParams.delete('chat');
+        history.replaceState(history.state, '', clean);
+      }
       document.addEventListener('visibilitychange', function() {
         if (document.visibilityState === 'visible') {
           refreshList();

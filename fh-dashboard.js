@@ -114,16 +114,19 @@
   /* ---- School days ---- */
 
   function terms() { return (window.SchoolWorkHome && window.SchoolWorkHome.TERMS) || []; }
+  // Everyone's dates plus the user's own. Own entries carry mine: keep them out of anything staff see.
   function calendarEvents() {
-    return data.events && data.events.length ? data.events : (window.ACADEMIC_CALENDAR_DEFAULT_EVENTS || []);
+    var shared = data.events && data.events.length ? data.events : (window.ACADEMIC_CALENDAR_DEFAULT_EVENTS || []);
+    return shared.concat(data.mine || []);
   }
   function isHolidayEvent(e) {
+    if (e.mine) return false; // a private day off doesn't shut the school
     return String(e.category || '').toLowerCase() === 'holiday' || /^holiday\b/i.test(e.title || '');
   }
   function closedReason(d) {
     var iso = ymd(d);
     var hit = calendarEvents().filter(function (e) {
-      return String(e.date || '').slice(0, 10) === iso && (isHolidayEvent(e) || e.category === 'inset');
+      return String(e.date || '').slice(0, 10) === iso && !e.mine && (isHolidayEvent(e) || e.category === 'inset');
     })[0];
     if (!hit) return '';
     return String(hit.title).replace(/^holiday\s*[–\-:·]?\s*/i, '').trim() || 'Holiday';
@@ -483,13 +486,11 @@
     }
     function check(key, label) { if (data[key] === null) failed.push(label); return data[key] || []; }
 
-    check('requests', 'calendar requests').forEach(function (r) {
-      var who = (data.requesters || {})[r.requester_id] || 'A member of staff';
-      var dates = dayLabel(r.date) + (r.end_date && r.end_date !== r.date ? ' to ' + dayLabel(r.end_date) : '');
-      add('urgent', 'Calendar request: ' + r.title, who + ', ' + dates,
-        '<button class="db-btn db-btn-sm db-btn-primary" type="button" data-approve="' + esc(r.id) + '">Approve</button>' +
-        '<button class="db-btn db-btn-sm" type="button" data-decline="' + esc(r.id) + '">Decline</button>');
-    });
+    // These show as notifications above the board; only a failure is reported here.
+    check('requests', 'calendar requests');
+    check('postits', 'post-its');
+    check('chats', 'chat');
+    check('mine', 'your own calendar entries');
 
     var submitted = check('submitted', 'purchase requests');
     if (submitted.length) add('urgent', plural(submitted.length, 'purchase request') + ' to approve',
@@ -677,10 +678,13 @@
   function eventsOn(iso) {
     return calendarEvents().filter(function (e) { return String(e.date || '').slice(0, 10) === iso; });
   }
+  var shownRows = [];
   function agendaRow(e) {
     var iso = String(e.date).slice(0, 10);
     var n = daysUntil(iso);
-    return '<li class="k-' + kindOf(e) + '"><span class="db-ag-date">' + esc(shortDate(parseYmd(iso))) + '</span><span class="db-ag-title">' + esc(e.title) + '</span>' +
+    var at = e.mine || e.id ? shownRows.push(e) - 1 : -1;
+    return '<li class="k-' + kindOf(e) + (e.mine ? ' is-mine' : '') + '"><span class="db-ag-date">' + esc(shortDate(parseYmd(iso))) + '</span><span class="db-ag-title">' +
+      (at < 0 ? esc(e.title) : '<button type="button" data-event="' + at + '" data-fk="ev' + at + '" title="Change this entry">' + esc(e.title) + '</button>') + (e.mine ? ' <small>Only you</small>' : '') + '</span>' +
       '<span class="db-ag-in">' + (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 ? n + ' days' : '') + '</span></li>';
   }
   function renderCalendar() {
@@ -699,7 +703,7 @@
       var off = d.getDay() === 0 || d.getDay() === 6 || all.length > list.length;
       cells += '<button type="button" class="db-day' + (iso === today ? ' is-today' : '') + (off ? ' is-off' : '') + '" data-cal-day="' + iso + '" aria-pressed="' + (calDay === iso) + '"' + (iso === today ? ' aria-current="date"' : '') +
         ' aria-label="' + esc(longDate(d) + ', ' + (list.length ? plural(list.length, 'event') : 'nothing planned')) + '">' + d.getDate() +
-        '<span class="db-dots">' + list.slice(0, 3).map(function (e) { return '<i class="k-' + kindOf(e) + '"></i>'; }).join('') + '</span></button>';
+        '<span class="db-dots">' + list.slice(0, 3).map(function (e) { return '<i class="k-' + kindOf(e) + (e.mine ? ' is-mine' : '') + '"></i>'; }).join('') + '</span></button>';
     }
     var title, rows;
     if (calDay) {
@@ -716,10 +720,11 @@
     var arrow = function (step, label, path) {
       return '<button type="button" class="db-btn db-btn-icon" data-cal-step="' + step + '" aria-label="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></button>';
     };
+    shownRows = [];
     $('dbCal').innerHTML = '<div class="db-month"><div class="db-month-head">' + arrow(-1, 'Previous month', 'M15 18l-6-6 6-6') +
       '<b aria-live="polite">' + month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</b>' + arrow(1, 'Next month', 'M9 6l6 6-6 6') + '</div>' +
       '<div class="db-month-grid">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (n) { return '<small>' + n + '</small>'; }).join('') + cells + '</div></div>' +
-      '<div class="db-agenda"><div class="db-agenda-head"><h3>' + esc(title) + '</h3>' + (calDay || !isThis ? '<button type="button" class="db-link" data-cal-reset>Back to coming up</button>' : '') + '</div>' +
+      '<div class="db-agenda"><div class="db-agenda-head"><h3>' + esc(title) + '</h3>' + (calDay || !isThis ? '<button type="button" class="db-link" data-cal-reset>Back to coming up</button>' : '') + '<button type="button" class="db-link-btn" data-cal-add>Add</button></div>' +
       (rows.length ? '<ul class="db-list db-scroll">' + rows.map(agendaRow).join('') + '</ul>' : '<p class="db-note">Nothing planned.</p>') + '</div>';
   }
 
@@ -859,17 +864,33 @@
     if (now && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, now.offsetLeft - 104);
   }
 
+  // The user's own entries, less any that are on everyone's calendar as well.
+  function loadMine() {
+    return window.DataService.getWithVersion('academicCalendarEvents').then(function (row) {
+      return (Array.isArray(row.data) ? row.data : []).filter(function (e) { return e && e.title && e.date; })
+        .map(function (e) { return { title: e.title, date: String(e.date).slice(0, 10), category: e.category || 'general', description: e.description || '', source: 'personal', mine: true }; });
+    });
+  }
+  function loadCalendar() {
+    return Promise.all([safe(function () { return window.DataService.getSharedCalendarEvents(); }), safe(loadMine)]).then(function (r) {
+      if (r[0]) data.events = r[0];
+      if (r[1]) data.mine = r[1];
+      renderAll();
+      window.FHDash.redraw();
+    });
+  }
+
   function load(full) {
     if (loading) return Promise.resolve();
     loading = true;
     $('dbRefresh').classList.add('is-busy');
     var ds = window.DataService;
     var po = window.PurchaseOrderService;
-    var cr = window.CalendarRequestService;
     function into(key, fn) { return safe(fn).then(function (v) { data[key] = v === undefined ? null : v; }); }
     var jobs = [
       into('announcements', function () { return ds.getAnnouncementsForManage(); }),
       into('events', function () { return ds.getSharedCalendarEvents(); }),
+      into('mine', loadMine),
       into('meetings', function () { return ds.listDepartmentMeetings(); }),
       into('budgets', function () { return po.getDashboardStats(po.getCurrentAcademicYear()); }),
       into('submitted', function () { return po.listSubmittedForAdmin(); }).then(function () {
@@ -882,11 +903,7 @@
       into('planner', function () { return window.DmPlannerService.loadPlanner(); }),
       into('visits', function () { return window.ClassVisitService.getVisits(po.getCurrentAcademicYear()); }),
       readTasks().then(takeTasks).catch(function () { data.tasks = null; }),
-      safe(function () { return cr.listPendingForReview(); }).then(function (list) {
-        data.requests = list;
-        if (!list || !list.length) return null;
-        return safe(function () { return cr.getRequesterProfiles(list.map(function (r) { return r.requester_id; })); }).then(function (p) { data.requesters = p || {}; });
-      })
+      window.FHDash.loadNotes()
     ];
     if (full) jobs.push(into('tracking', function () { return ds.getAllForMonitoring().then(trackingByClass); }));
     return Promise.all(jobs).then(function () {
@@ -1073,6 +1090,9 @@
     var day = e.target.closest('[data-cal-day]');
     var step = e.target.closest('[data-cal-step]');
     var back;
+    var own = e.target.closest('[data-event]');
+    if (own) { window.FHDash.openEvent(shownRows[own.getAttribute('data-event')]); return; }
+    if (e.target.closest('[data-cal-add]')) { window.FHDash.openEvent(null, calDay); return; }
     if (day) {
       var iso = day.getAttribute('data-cal-day');
       calDay = calDay === iso ? null : iso;
@@ -1104,26 +1124,6 @@
       return;
     }
     if (e.target.closest('[data-show-hidden]')) { showHidden = !showHidden; renderTodo(); return; }
-    var approve = e.target.closest('[data-approve]');
-    var btn = approve || e.target.closest('[data-decline]');
-    if (!btn) return;
-    var action;
-    if (approve) {
-      action = window.CalendarRequestService.approveRequest(btn.getAttribute('data-approve'));
-    } else {
-      var reason = window.prompt('Reason for declining (optional, shown to the teacher):', '');
-      if (reason === null) return;
-      action = window.CalendarRequestService.rejectRequest(btn.getAttribute('data-decline'), reason);
-    }
-    var buttons = btn.closest('li').querySelectorAll('button');
-    buttons.forEach(function (b) { b.disabled = true; });
-    action.then(function () {
-      toast(approve ? 'Approved. It’s on the shared calendar.' : 'Request declined.');
-      return load(false);
-    }).catch(function (err) {
-      buttons.forEach(function (b) { b.disabled = false; });
-      toast((err && err.message) || 'That didn’t work. Try again.');
-    });
   });
 
   function keepFresh() {
@@ -1171,6 +1171,7 @@
     boardDate: boardDate, nextSchoolDay: nextSchoolDay, isSchoolDay: isSchoolDay, myDay: myDay, codeAt: codeAt, upcoming: upcoming, nextMeeting: nextMeeting,
     planItem: planItem, planFor: planFor, setPlan: setPlan, schoolWork: schoolWork, suggestDay: suggestDay,
     isHolidayEvent: isHolidayEvent, closedReason: closedReason, calendarEvents: calendarEvents, kindOf: kindOf, coverOn: coverOn, coverCode: coverCode,
+    loadCalendar: loadCalendar, renderTodo: renderTodo,
     changeStore: changeStore, changeTasks: changeTasks, updateTask: updateTask,
     addTask: addTask, finishTask: finishTask, load: load, renderNow: renderNow, renderBoard: renderBoard,
     showTask: function (id) {
@@ -1194,6 +1195,9 @@
     // Replaced by the tools once they load.
     tick: function () {},
     loaded: function () {},
+    redraw: function () {},
+    openEvent: function () {},
+    loadNotes: function () { return Promise.resolve(); },
     dayButton: function () { return ''; }
   };
 

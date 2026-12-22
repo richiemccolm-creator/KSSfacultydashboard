@@ -245,7 +245,8 @@
       var from = D.ymd(starting(n));
       var to = D.ymd(D.addDays(starting(n), 6));
       var on = function (e) { return String(e.date).slice(0, 10); };
-      var all = D.upcoming(function () { return true; });
+      // This goes to staff, so the user's own entries stay out.
+      var all = D.upcoming(function (e) { return !e.mine; });
       var m = ((D.data.planner && D.data.planner.meetings) || []).filter(function (x) { return x.date >= from; }).sort(function (a, b) { return a.date.localeCompare(b.date); })[0];
       return C.briefingText({
         focus: n === 0 && D.data.focus ? D.data.focus.focus : '',
@@ -497,6 +498,7 @@
         D.toast(on ? 'Added to School work, ' + D.dayLabel(on).replace(/^T/, 't') + '.' : 'That did not save in this browser.');
       } }
     ];
+    if (got.date) add.push({ label: 'Add “' + got.title + '”', hint: 'My calendar, only you' + tail.replace(', important', ''), run: function () { D.saveEvent(null, { title: got.title, date: got.date, category: 'general' }); } });
     var free = whoIsFree(q);
     if (free) return [free].concat(hits, add);
     return asked || !hits.length ? add.concat(hits) : hits.concat(add);
@@ -557,6 +559,7 @@
   D.kept = kept;
   D.openPerson = openPerson;
   D.focusOn = focusOn;
+  D.notify = notify;
   if (D.cover) D.renderBoard();
   D.renderNow();
 })();

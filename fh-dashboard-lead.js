@@ -18,7 +18,9 @@
   function onDay(e) { return String(e.date).slice(0, 10); }
   function schoolDayAfter(iso) { return D.ymd(D.nextSchoolDay(D.addDays(D.parseYmd(iso), 1)) || D.addDays(D.parseYmd(iso), 1)); }
 
-  /* ---- The next 12 weeks: one block for everything that lands ---- */
+  /* ---- The next 12 weeks: what lands in each, by name ---- */
+
+  var SHOWN = 5;
 
   var ahead = [];
   function renderAhead() {
@@ -31,10 +33,13 @@
     D.paint($('dbAhead'), '<ol class="db-weeks">' + ahead.map(function (w, i) {
       var d = D.parseYmd(w.from);
       var shut = w.shut === 5;
-      var blocks = w.kinds.map(function (k) { return '<i class="k-' + k + '"></i>'; }).join('');
-      return '<li><button type="button" class="db-wk' + (i === 0 ? ' is-now' : '') + (shut ? ' is-shut' : '') + (w.busy ? ' is-busy' : '') + '" data-wk="' + i + '" data-fk="wk' + i + '" aria-label="' +
-        esc('Week of ' + D.longDate(d) + ', ' + (w.events.length ? D.plural(w.events.length, 'event') : 'nothing planned') + (shut ? ', holiday' : '') + (w.busy ? ', busy week' : '')) + '">' +
-        '<span class="db-wk-stack">' + (blocks || (shut ? '<small>Holiday</small>' : '')) + '</span><span class="db-wk-date">' + (i === 0 ? 'This week' : d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month: 'short' })) + '</span></button></li>';
+      var over = w.events.length > SHOWN ? w.events.length - SHOWN + 1 : 0;
+      var rows = w.events.slice(0, over ? SHOWN - 1 : SHOWN).map(function (e) {
+        return '<span class="db-wk-ev k-' + D.kindOf(e) + (e.mine ? ' is-mine' : '') + '"><small>' + D.parseYmd(e.date).toLocaleDateString('en-GB', { weekday: 'short' }) + '</small><span>' + esc(e.title) + '</span></span>';
+      }).join('') + (over ? '<span class="db-wk-more">' + over + ' more</span>' : '');
+      return '<li><button type="button" class="db-wk' + (i === 0 ? ' is-now' : '') + (shut ? ' is-shut' : '') + (w.busy ? ' is-busy' : '') + '" data-wk="' + i + '" data-fk="wk' + i + '">' +
+        '<span class="db-wk-date"><span class="db-sr">Week of </span>' + d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month: 'short' }) + (i === 0 ? '<b>This week</b>' : '') + (w.busy ? '<em>Busy</em>' : '') + '</span>' +
+        (rows || '<span class="db-wk-none">' + (shut ? 'Holiday' : 'Nothing planned') + '</span>') + '</button></li>';
     }).join('') + '</ol>');
   }
   function openWeek(i) {
@@ -49,7 +54,7 @@
       D.noForm();
       D.openDialog(D.frame('Week of ' + from.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), w.events.length ? D.plural(w.events.length, 'thing') + ' on. “Get ready” adds a task due ' + D.dayLabel(due).replace(/^T/, 't') + '.' : w.shut === 5 ? 'School is closed.' : 'Nothing on the calendar yet.',
         w.events.length ? '<ul class="db-list db-rows">' + w.events.map(function (e, k) {
-          return '<li class="k-' + D.kindOf(e) + '"><span class="db-ag-date">' + esc(D.shortDate(D.parseYmd(e.date))) + '</span><span>' + esc(e.title) + '</span>' + (has(e) ? '<small>In my tasks</small>' : btn('data-ready="' + k + '" data-fk="ready' + k + '"', 'Get ready')) + '</li>';
+          return '<li class="k-' + D.kindOf(e) + '"><span class="db-ag-date">' + esc(D.shortDate(D.parseYmd(e.date))) + '</span><span>' + esc(e.title) + (e.mine ? ' <small>Only you</small>' : '') + '</span>' + (has(e) ? '<small>In my tasks</small>' : btn('data-ready="' + k + '" data-fk="ready' + k + '"', 'Get ready')) + '</li>';
         }).join('') + '</ul>' : '', btn('data-show', 'Show in calendar') ),
       function (ev) {
         var r = ev.target.closest('[data-ready]');
@@ -459,7 +464,8 @@
       var kind = FT.slotKind(code);
       return '<li class="' + (kind === 'free' ? 'is-free' : 's-' + (kind === 'meeting' ? 'other' : FT.inferSubject(code, s.department))) + '"><span>' + esc(s.short) + '</span><b>' + (esc(code) || 'Free') + '</b><small>' + esc(s.room) + '</small></li>';
     }).join('');
-    var events = D.upcoming(function () { return true; }).slice(0, 4);
+    // On show to the room: never the user's own entries.
+    var events = D.upcoming(function (e) { return !e.mine; }).slice(0, 4);
     var focus = D.data.focus && D.data.focus.focus;
     $('dbWall').querySelector('.db-wall-in').innerHTML = '<div class="db-wall-top"><div class="db-wall-time">' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + '</div><div><h2>' + esc(D.longDate(now)) + '</h2><p>' + esc(say) + '</p>' + (focus ? '<p class="db-wall-focus">' + esc(focus) + '</p>' : '') + '</div></div>' +
       '<h3>' + (cur ? 'Where everyone is now' : live && next ? 'Next, in period ' + next : esc(day) + ', period ' + show) + '</h3><ul class="db-wall-staff">' + tiles + '</ul>' +
@@ -514,6 +520,7 @@
   /* ---- The Tools menu, and the same tools in search ---- */
 
   var TOOLS = [
+    ['Add to calendar', 'Just for you, or for everyone', function () { D.openEvent(); }, 'event date private diary', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M12 12.5v5M9.5 15h5'],
     ['Start my day', 'Clear what’s left over and plan your free periods', function () { openRitual('start'); }, 'morning routine', 'M12 3v3M5 7l2 2M19 7l-2 2M3 17h18M7 17a5 5 0 0 1 10 0'],
     ['Wrap up', 'See what got done and move the rest', function () { openRitual('wrap'); }, 'end of day finish review', 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'],
     ['Find a time', 'When everyone you need is free', openFind, 'meeting availability common free slot', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4'],
@@ -540,6 +547,7 @@
 
   D.openRitual = openRitual;
   D.loaded = function () { renderAhead(); makeRepeats(); };
+  D.redraw = renderAhead;
   renderAhead();
   D.renderNow();
 })();

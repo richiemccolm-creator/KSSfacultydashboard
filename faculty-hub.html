@@ -4434,6 +4434,7 @@ var HUB_RAIL_QUERY='(min-width:769px) and (pointer:fine),(min-width:769px) and (
               </div>
               <label class="cal-desc-label" for="calDescription">Description <span class="cal-optional">(optional — staff can click the event for full details)</span></label>
               <textarea id="calDescription" class="cal-desc-input" rows="3" placeholder="Room, agenda, links, or anything staff should know…"></textarea>
+              <label id="calShareRow" style="display:none;align-items:center;gap:.5rem;min-height:44px;font-size:.85rem;cursor:pointer"><input type="checkbox" id="calShare" style="width:18px;height:18px" onchange="calSyncAddEventFormChrome()"> Show this to everyone. Leave it unticked and only you can see it.</label>
               <div class="cal-add-actions" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.35rem">
                 <button class="cal-add-btn" id="calAddBtn" onclick="calAddEvent()">Add to my calendar</button>
                 <button class="cal-add-btn" id="calRequestApprovalBtn" onclick="calSubmitCalendarRequest()" style="display:none;background:#0f766e">Request shared calendar approval</button>
@@ -10045,22 +10046,33 @@ function calLoadEvents(){
     return calEventsCache;
   });
 }
-function calSaveEvents(e){
-  e=calDedupeEvents(e||[]);
-  calEventsCache=e;
-  if(!window.DataService){try{localStorage.setItem(CAL_STORAGE_KEY,JSON.stringify(e));}catch(x){}return;}
-  var shared=(e||[]).filter(function(ev){return ev.source==='shared';});
-  var personal=(e||[]).filter(function(ev){return ev.source==='personal'||!ev.source;}).map(function(ev){
-    var o={title:ev.title,date:ev.date,category:ev.category||'general'};
-    var d=(ev.description!=null&&String(ev.description).trim()!=='')?String(ev.description).trim():'';
-    if(d)o.description=d;
-    return o;
-  });
-  var isAdmin=!!window.__authGuardCanManageSchool||!!window.__authGuardIsAdmin||!!window.__authGuardIsFacultyHead;
-  var promises=[];
-  if(isAdmin){promises.push(DataService.setSharedCalendarEvents(shared).catch(function(){backupToast('Shared calendar save failed');}));}
-  promises.push(DataService.set(CAL_STORAGE_KEY,personal).catch(function(){backupToast('Calendar save failed — sign in to save to cloud');}));
-  Promise.all(promises).catch(function(){});
+/** Save one change. Entries are private unless source is 'shared'; no other entry is touched. */
+function calChangeEvent(before,after){
+  if(window.DataService&&typeof DataService.changeCalendarEvent==='function'){
+    return DataService.changeCalendarEvent(before,after).then(function(){ return calLoadEvents(); });
+  }
+  var events=calGetEvents().filter(function(e){ return e!==before; });
+  if(after)events.push(after);
+  calEventsCache=calDedupeEvents(events);
+  try{localStorage.setItem(CAL_STORAGE_KEY,JSON.stringify(calEventsCache));}catch(x){}
+  return Promise.resolve(calEventsCache);
+}
+var calSaving=false;
+function calRunChange(before,after,done){
+  if(calSaving)return;
+  calSaving=true;
+  calChangeEvent(before,after).then(function(){
+    // Deleting one entry must not clear another that is being typed.
+    if(after||calEditingEvent===before)calCancelEdit();
+    calRender();
+    backupToast(done);
+  }).catch(function(err){
+    backupToast((err&&err.message)||'That didn\u2019t save. Try again.');
+  }).then(function(){ calSaving=false; });
+}
+function calWantsShared(){
+  var box=document.getElementById('calShare');
+  return calCanManageSchool()&&!!(box&&box.checked);
 }
 
 // ── DIP SELF-EVALUATION ───────────────────────────────────────────
@@ -10450,14 +10462,11 @@ function saveAllToCloud(){
   if(!window.DataService||!window.DataService.isUsingCloud||!window.DataService.isUsingCloud()){backupToast('Cloud not available. Deploy the app and sign in to sync.');return;}
   var dipPayload={entries:dipCheckpoints,current:dipGetCurrentFormData()};
   var dip2627Payload={entries:dip2627Checkpoints,current:dip2627GetCurrentFormData()};
-  var ev=calGetEvents();
-  var shared=(ev||[]).filter(function(e){return e.source==='shared';});
-  var personal=(ev||[]).filter(function(e){return e.source==='personal'||!e.source;}).map(function(e){return{title:e.title,date:e.date,category:e.category||'general'};});
+  // The calendar is not saved here: each entry is saved when it is added or changed.
   var modData=getModerationData();
   var actionPlanPayload=(typeof dipActionPlan2627GetData==='function')?dipActionPlan2627GetData():null;
-  var promises=[DataService.set(DIP_STORAGE_KEY,dipPayload),DataService.set(DIP2627_STORAGE_KEY,dip2627Payload),DataService.set(CAL_STORAGE_KEY,personal),DataService.set(MODERATION_STORAGE_KEY,modData)];
+  var promises=[DataService.set(DIP_STORAGE_KEY,dipPayload),DataService.set(DIP2627_STORAGE_KEY,dip2627Payload),DataService.set(MODERATION_STORAGE_KEY,modData)];
   if(actionPlanPayload) promises.push(DataService.set('dipActionPlan2627',actionPlanPayload));
-  if((!!window.__authGuardCanManageSchool||!!window.__authGuardIsAdmin||!!window.__authGuardIsFacultyHead)&&shared.length>0){promises.push(DataService.setSharedCalendarEvents(shared));}
   Promise.all(promises).then(function(){backupToast('Saved to cloud — available on other devices');}).catch(function(){backupToast('Save failed — check you are signed in');});
 }
 
@@ -10889,7 +10898,9 @@ function calSyncAddEventFormChrome(){
   var addBtn=document.getElementById('calAddBtn');
   var reqBtn=document.getElementById('calRequestApprovalBtn');
   var hint=document.getElementById('calRequestApprovalHint');
-  if(addBtn) addBtn.textContent=isMgr?'Add shared event':'Add to my calendar';
+  var shareRow=document.getElementById('calShareRow');
+  if(shareRow) shareRow.style.display=isMgr?'flex':'none';
+  if(addBtn) addBtn.textContent=calWantsShared()?'Add for everyone':'Add to my calendar';
   if(reqBtn) reqBtn.style.display=isMgr?'none':'inline-flex';
   if(hint) hint.style.display=isMgr?'none':'block';
 }
@@ -10898,6 +10909,8 @@ function calClearAddForm(){
   document.getElementById('calDate').value='';
   var endEl=document.getElementById('calEndDate');if(endEl)endEl.value='';
   document.getElementById('calDescription').value='';
+  var share=document.getElementById('calShare');if(share)share.checked=false;
+  calSyncAddEventFormChrome();
 }
 function calSubmitCalendarRequest(){
   if(calCanManageSchool()){backupToast('Faculty heads can add shared events directly.');return;}
@@ -11049,28 +11062,16 @@ function calAddEvent(){
   const category=document.getElementById('calCategory').value;
   const descriptionRaw=(document.getElementById('calDescription').value||'').trim();
   if(!title||!date){backupToast('Enter an event title and date.');return;}
-  var source=calCanManageSchool()?'shared':'personal';
-  const events=calGetEvents();
-  var ev={title:title,date:date,category:category||'general',source:source};
+  var shared=calWantsShared();
+  var ev={title:title,date:date,category:category||'general',source:shared?'shared':'personal'};
   if(descriptionRaw)ev.description=descriptionRaw;
-  events.push(ev);
-  calSaveEvents(events);calRender();
-  calClearAddForm();
-  backupToast('Event added to '+(source==='shared'?'shared calendar (visible to all).':'your calendar.'));
+  calRunChange(null,ev,shared?'Added for everyone.':'Added to your calendar. Only you can see it.');
 }
 function calDeleteEvent(ev){
   var canDel=ev.source==='personal'||ev.source===undefined||(ev.source==='shared'&&(!!window.__authGuardCanManageSchool||!!window.__authGuardIsAdmin||!!window.__authGuardIsFacultyHead));
   if(!canDel){backupToast('Only school managers can delete shared events.');return;}
-  if(!confirm('Delete this event?'))return;
-  var events=calGetEvents().filter(function(e){
-    if(e.source==='shared'&&e.id)return e.id!==ev.id;
-    if(e.source==='personal'||!e.source)return!(e.title===ev.title&&e.date===ev.date&&(e.category||'general')===(ev.category||'general'));
-    return true;
-  });
-  calSaveEvents(events);
-  if(calEditingEvent&&(calEditingEvent.title===ev.title&&calEditingEvent.date===ev.date))calCancelEdit();
-  calRender();
-  backupToast('Event deleted.');
+  if(!confirm(ev.source==='shared'?'Delete this event for everyone?':'Delete this event?'))return;
+  calRunChange(ev,null,'Event deleted.');
 }
 function calEditEvent(ev){
   var canEdit=ev.source==='personal'||ev.source===undefined||(ev.source==='shared'&&(!!window.__authGuardCanManageSchool||!!window.__authGuardIsAdmin||!!window.__authGuardIsFacultyHead));
@@ -11081,16 +11082,14 @@ function calEditEvent(ev){
   document.getElementById('calCategory').value=ev.category||'general';
   var calDesc=document.getElementById('calDescription');
   if(calDesc)calDesc.value=ev.description||'';
+  var share=document.getElementById('calShare');if(share)share.checked=ev.source==='shared';
   document.getElementById('calAddBtn').style.display='none';
   document.getElementById('calUpdateBtn').style.display='inline-flex';
   document.getElementById('calCancelEditBtn').style.display='inline-flex';
 }
 function calCancelEdit(){
   calEditingEvent=null;
-  document.getElementById('calTitle').value='';
-  document.getElementById('calDate').value='';
-  var calDesc=document.getElementById('calDescription');
-  if(calDesc)calDesc.value='';
+  calClearAddForm();
   document.getElementById('calAddBtn').style.display='inline-flex';
   document.getElementById('calUpdateBtn').style.display='none';
   document.getElementById('calCancelEditBtn').style.display='none';
@@ -11099,23 +11098,13 @@ function calUpdateEvent(){
   if(!calEditingEvent){calCancelEdit();return;}
   var title=(document.getElementById('calTitle').value||'').trim();
   var date=document.getElementById('calDate').value;
-  var category=document.getElementById('calCategory').value||'general';
+  var category=document.getElementById('calCategory').value||calEditingEvent.category||'general';
   var descriptionRaw=(document.getElementById('calDescription').value||'').trim();
   if(!title||!date){backupToast('Enter an event title and date.');return;}
-  var events=calGetEvents();
-  var idx=events.findIndex(function(e){
-    if(e.source==='shared'&&e.id)return e.id===calEditingEvent.id;
-    return e===calEditingEvent||(e.title===calEditingEvent.title&&e.date===calEditingEvent.date&&(e.category||'general')===(calEditingEvent.category||'general'));
-  });
-  if(idx>=0){
-    var next={title:title,date:date,category:category,source:calEditingEvent.source||'personal',id:calEditingEvent.id};
-    if(descriptionRaw)next.description=descriptionRaw;
-    events[idx]=next;
-    calSaveEvents(events);
-    backupToast('Event updated.');
-  }
-  calCancelEdit();
-  calRender();
+  var shared=calCanManageSchool()?calWantsShared():calEditingEvent.source==='shared';
+  var next={title:title,date:date,category:category,source:shared?'shared':'personal'};
+  if(descriptionRaw)next.description=descriptionRaw;
+  calRunChange(calEditingEvent,next,shared?'Updated for everyone.':'Updated. Only you can see it.');
 }
 function calFormatDate(iso){
   const d=new Date(iso);const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -11234,7 +11223,7 @@ function calUpcoming(){
       '<div class="cal-event-when" aria-hidden="true"><span class="cal-when-dow">'+(d?DOW[d.getDay()]:'')+'</span><span class="cal-when-num">'+(d?d.getDate():'')+'</span><span class="cal-when-mon">'+(d?CAL_MONTH_NAMES[d.getMonth()]:'')+'</span></div>'+
       '<div class="cal-event-main">'+
         '<span class="cal-event-title">'+calEscapeHtml(e.title||'')+'</span>'+
-        '<span class="cal-event-meta"><span class="cal-badge '+g.category+'">'+calEscapeHtml(catLabel)+'</span><span class="cal-event-soon">'+calEscapeHtml(range?range+' · '+when:when)+'</span></span>'+
+        '<span class="cal-event-meta"><span class="cal-badge '+g.category+'">'+calEscapeHtml(catLabel)+'</span><span class="cal-event-soon">'+calEscapeHtml(range?range+' · '+when:when)+(e.source==='personal'?' · Only you':'')+'</span></span>'+
         (rawDesc?'<span class="cal-event-desc">'+calEscapeHtml(rawDesc)+'</span>':'')+
         (canEdit?'<span class="cal-event-actions"><button type="button" class="cal-btn-edit" onclick="event.stopPropagation();calEditEventByIdx('+i+')">Edit</button><button type="button" class="cal-btn-del" onclick="event.stopPropagation();calDeleteEventByIdx('+i+')">Delete</button></span>':'')+
       '</div>';
