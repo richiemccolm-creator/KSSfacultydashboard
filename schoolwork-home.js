@@ -29,7 +29,7 @@
   var TERMS = [
     { name: 'Term 1', start: '2026-08-17', end: '2026-10-09' },
     { name: 'Term 2', start: '2026-10-26', end: '2026-12-18' },
-    { name: 'Term 3', start: '2027-01-06', end: '2027-04-02' },
+    { name: 'Term 3', start: '2027-01-05', end: '2027-04-02' },
     { name: 'Term 4', start: '2027-04-19', end: '2027-06-25' }
   ];
 
