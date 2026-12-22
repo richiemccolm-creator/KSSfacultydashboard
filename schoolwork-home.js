@@ -169,6 +169,7 @@
       write(K.meta, meta);
     }
     queueSync();
+    window.dispatchEvent(new Event('schoolwork-change'));
   }
 
   function rowContent(row) {
@@ -486,5 +487,23 @@
   window.addEventListener('focus', pull);
   window.setInterval(pull, PULL_EVERY_MS);
 
-  window.SchoolWorkHome = { render: init, TERMS: TERMS };
+  window.SchoolWorkHome = {
+    render: init,
+    TERMS: TERMS,
+    list: function () { return read(K.tasks, []).filter(function (t) { return t && t.type !== 'faculty'; }); },
+    /* Adds to the day given, or the next open weekday. Returns the date used, or '' if it did not save. */
+    add: function (title, dayIso, important) {
+      var day = dayIso ? parse(dayIso).getDay() : 0;
+      var when = day === 0 || day === 6 ? suggestedDate(dayIso ? parse(dayIso) : new Date()) : dayIso;
+      if (!addTask(title, when, important)) return '';
+      render();
+      return when;
+    },
+    setDone: function (id, done) {
+      var tasks = read(K.tasks, []);
+      tasks.forEach(function (row) { if (row.id === id) row.completed = !!done; });
+      saveTasks(tasks);
+      render();
+    }
+  };
 })();

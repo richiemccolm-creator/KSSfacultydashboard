@@ -6,13 +6,18 @@
  * It is meant to be left open: the clock and board repaint every 30 seconds, and
  * the data reloads every 10 minutes while the page is on screen. The online tracker
  * scores load once and on Refresh only, because each read is written to the audit log.
+ *
+ * fh-dashboard-core.js does the working out. fh-dashboard-tools.js holds everything that
+ * opens over the page (search, cover, briefing, planning, focus) and talks to this file
+ * through window.FHDash.
  */
 (function () {
   'use strict';
 
   var RELOAD_MS = 10 * 60000;
   var MINUTES_LOOKBACK_DAYS = 45;
-  var COMING_UP = 9;
+  var COMING_UP = 12;
+  var STORE_KEY = 'fhDashboardV1';
   var SUBJECTS = [
     { code: 'drama', name: 'Drama' },
     { code: 'art_design', name: 'Art & Design' },
@@ -23,6 +28,9 @@
 
   // null = that source failed, undefined = still loading.
   var data = {};
+  var C = window.FHDashboardCore;
+  var openTask = null;
+  var showHidden = false;
   var tasksKnown = null;
   var pickedDay = null;
   var pickedPeriod = null;
@@ -60,13 +68,46 @@
     try { return Promise.resolve(fn()).catch(function () { return null; }); }
     catch (e) { return Promise.resolve(null); }
   }
+  /* Redraws a panel without losing the keyboard, or words half typed in it. */
+  function paint(el, html) {
+    var on = el.contains(document.activeElement) ? document.activeElement : null;
+    var key = on && on.getAttribute('data-fk');
+    var typed = {};
+    el.querySelectorAll('input[data-fk],textarea[data-fk]').forEach(function (f) {
+      if (f.type !== 'checkbox' && f.value !== f.defaultValue) typed[f.getAttribute('data-fk')] = f.value;
+    });
+    var at = on && on.type === 'text' ? on.selectionStart : null;
+    var scroll = el.scrollTop;
+    el.innerHTML = html;
+    el.scrollTop = scroll;
+    Object.keys(typed).forEach(function (k) {
+      var f = el.querySelector('[data-fk="' + CSS.escape(k) + '"]');
+      if (f) f.value = typed[k];
+    });
+    var back = key && el.querySelector('[data-fk="' + CSS.escape(key) + '"]');
+    if (back) {
+      back.focus({ preventScroll: true });
+      if (at != null && back.type === 'text') back.setSelectionRange(at, at);
+    }
+  }
   var toastTimer = null;
-  function toast(msg) {
-    var t = $('dbToast');
+  var toastBox = $('dbToast');
+  // undo is optional: a function that puts things back.
+  function toast(msg, undo) {
+    var t = toastBox;
+    // A modal dialog makes the rest of the page inert, so the message has to sit inside it.
+    (document.querySelector('dialog[open]') || document.body).appendChild(t);
     t.textContent = msg;
+    if (undo) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Undo';
+      b.addEventListener('click', function () { t.classList.remove('show'); undo(); });
+      t.appendChild(b);
+    }
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3600);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, undo ? 7000 : 3600);
   }
   var TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 
@@ -117,18 +158,17 @@
       }
     });
     if (now.getDay() > 0 && now.getDay() < 6 && !isSchoolDay(now)) {
-      var back = nextSchoolDay(now);
-      where = (closedReason(now) || 'Out of term') + (back ? '. Next school day is ' + longDate(back) : '');
+      where = closedReason(now) || 'Out of term';
     }
     $('dbDate').textContent = longDate(now) + (where ? '. ' + where + '.' : '.');
-
-    renderYear(now, today);
   }
 
   // The school year as one tick per week: gone, this week, still to come, holiday.
-  function renderYear(now, today) {
+  function yearCell() {
+    var now = new Date();
+    var today = ymd(now);
     var list = terms();
-    if (!list.length) { $('dbYear').hidden = true; return; }
+    if (!list.length) return '';
     var thisWeek = ymd(mondayOf(now));
     var html = '';
     for (var d = mondayOf(parseYmd(list[0].start)); ymd(d) <= list[list.length - 1].end; d = addDays(d, 7)) {
@@ -138,10 +178,9 @@
       html += '<i class="' + (from === thisWeek ? 'is-now' : from < thisWeek ? 'is-gone' : '') + (open ? '' : ' is-off') + '"></i>';
     }
     var term = list.filter(function (t) { return today <= t.end; })[0];
-    var label = !term ? 'School year finished'
-      : today >= term.start ? '<b>' + esc(term.name) + '</b> ' + plural(daysUntil(term.end), 'day') + ' left'
-        : '<b>' + esc(term.name) + '</b> starts in ' + plural(daysUntil(term.start), 'day');
-    $('dbYear').innerHTML = '<div class="db-ticks" aria-hidden="true" title="Each mark is a week of the school year">' + html + '</div><span>' + label + '</span>';
+    var big = !term ? num('Done') : num(daysUntil(today >= term.start ? term.end : term.start), 'days');
+    var label = !term ? 'School year finished' : esc(term.name) + (today >= term.start ? ', days left' : ' starts');
+    return '<div class="db-kpi db-year">' + big + '<div><div class="db-kpi-label">' + label + '</div><div class="db-ticks" aria-hidden="true" title="Each mark is a week of the school year">' + html + '</div></div></div>';
   }
 
   /* ---- Right now ---- */
@@ -153,67 +192,126 @@
     }).join('') + '</div>';
   }
 
-  function renderNow() {
+  /* Cover is worked out for one day in fh-dashboard-tools.js. This is what it changes on screen. */
+  function coverOn(iso) {
+    var c = window.FHDash && window.FHDash.cover;
+    return c && c.iso === iso ? c : null;
+  }
+  function coverCode(cover, name, p) {
+    if (!cover) return '';
+    var hit = Object.keys(cover.picks).filter(function (k) { return cover.picks[k] === name && Number(k.split('|').pop()) === p; })[0];
+    return hit ? cover.codes[hit] || '' : '';
+  }
+
+  /* A planned item is a task, or School work with "sw:" in front of its id. */
+  function planItem(id) {
+    var row;
+    if (id.indexOf('sw:') === 0) {
+      row = schoolWork().filter(function (t) { return 'sw:' + t.id === id; })[0];
+      return row ? { id: id, title: row.title, done: !!row.completed } : null;
+    }
+    row = (data.allTasks || []).filter(function (t) { return t.id === id; })[0];
+    return row ? { id: id, title: row.title, done: row.status === 'completed' } : null;
+  }
+  function schoolWork() { return window.SchoolWorkHome && window.SchoolWorkHome.list ? window.SchoolWorkHome.list() : []; }
+  function planFor(iso) { return (data.store && data.store.plan && data.store.plan[iso]) || {}; }
+
+  /* My day, or the next school day once today's last bell has gone. */
+  function myDay() {
     var FT = window.FacultyTimetableData;
     var me = FT && FT.getStaffByName(FT.FACULTY_HEAD_NAME);
-    if (!me) { $('dbNow').hidden = true; return; }
+    if (!me) return null;
     var now = new Date();
     var date = boardDate(true);
-    var isToday = ymd(date) === ymd(now);
+    var iso = ymd(date);
     var day = FT.dayNameFromDate(date);
-    var max = FT.periodsForDay(day);
     var times = FT.periodTimesForDay(day) || {};
+    var live = iso === ymd(now);
     var mins = now.getHours() * 60 + now.getMinutes();
-    var nowP = 0;
-    var nextP = 0;
-    var p;
-    if (isToday) {
-      for (p = 1; p <= max; p++) {
-        if (mins >= minutesOf(times[p].start) && mins < minutesOf(times[p].end)) nowP = p;
-        if (!nextP && mins < minutesOf(times[p].start)) nextP = p;
-      }
+    var cover = coverOn(iso);
+    var plan = planFor(iso);
+    var out = { me: me, date: date, iso: iso, day: day, live: live, mins: mins, nowP: 0, nextP: 0, periods: [], free: [] };
+    for (var p = 1; p <= FT.periodsForDay(day); p++) {
+      var covering = coverCode(cover, me.name, p);
+      var code = codeAt(me, day, p) || covering;
+      var kind = FT.slotKind(code);
+      var slot = {
+        p: p, code: code, covering: !!covering, start: times[p].start, end: times[p].end, from: minutesOf(times[p].start), to: minutesOf(times[p].end),
+        subj: kind === 'free' ? 'free' : kind === 'meeting' ? 'other' : FT.inferSubject(code, me.department),
+        items: (plan[p] || []).map(planItem).filter(Boolean)
+      };
+      slot.past = live && mins >= slot.to;
+      if (live && mins >= slot.from && mins < slot.to) out.nowP = p;
+      if (live && !out.nextP && mins < slot.from) out.nextP = p;
+      out.periods.push(slot);
+      if (!code) out.free.push(slot);
     }
-    function mine(q) {
-      var code = codeAt(me, day, q);
-      return !code ? 'free' : FT.slotKind(code) === 'meeting' ? code : 'teaching ' + code;
+    return out;
+  }
+
+  function renderNow() {
+    var d = myDay();
+    if (!d) { $('dbNow').hidden = true; return; }
+    var FT = window.FacultyTimetableData;
+    var now = new Date();
+    var at = function (p) { return d.periods[p - 1]; };
+    function doing(slot) {
+      if (!slot.code) return slot.items.length ? slot.items.filter(function (i) { return !i.done; }).map(function (i) { return i.title; })[0] || 'free' : 'free';
+      return (slot.covering ? 'covering ' : FT.slotKind(slot.code) === 'meeting' ? '' : 'teaching ') + slot.code;
     }
-    var big, unit, bar = '', title, line, after = '';
-    if (nowP) {
-      var from = minutesOf(times[nowP].start);
-      var to = minutesOf(times[nowP].end);
-      big = to - mins;
+    var big, unit, title, line, after = '';
+    if (d.nowP) {
+      var cur = at(d.nowP);
+      var todo = cur.items.filter(function (i) { return !i.done; })[0];
+      big = cur.to - d.mins;
       unit = big === 1 ? 'minute left' : 'minutes left';
-      var gone = Math.round((mins - from) / (to - from) * 30);
-      bar = ticks([[gone, 'is-gone'], [30 - gone, '']], big + ' minutes left in period ' + nowP);
-      title = codeAt(me, day, nowP) ? (FT.slotKind(codeAt(me, day, nowP)) === 'meeting' ? codeAt(me, day, nowP) : 'Teaching ' + codeAt(me, day, nowP)) : 'You’re free';
-      line = 'Period ' + nowP + ', until ' + times[nowP].end;
-      after = nextP ? 'Next, period ' + nextP + ': ' + mine(nextP) : 'Last period of the day';
-    } else if (nextP) {
-      var wait = minutesOf(times[nextP].start) - mins;
-      var gap = nextP > 1 ? minutesOf(times[nextP].start) - minutesOf(times[nextP - 1].end) : 0;
+      title = cur.code ? doing(cur).replace(/^./, function (c) { return c.toUpperCase(); }) : todo ? todo.title : 'You’re free';
+      line = 'Period ' + d.nowP + ', until ' + cur.end;
+      after = d.nextP ? 'Next: ' + doing(at(d.nextP)) : 'Last period of the day';
+    } else if (d.nextP) {
+      var next = at(d.nextP);
+      var wait = next.from - d.mins;
+      var gap = d.nextP > 1 ? next.from - at(d.nextP - 1).to : 0;
       big = wait > 99 ? Math.floor(wait / 60) : wait;
       unit = wait > 99 ? 'hours to go' : wait === 1 ? 'minute to go' : 'minutes to go';
-      title = nextP === 1 ? 'Before school' : gap >= 30 ? 'Lunch' : 'Break';
-      line = 'Period ' + nextP + ' starts at ' + times[nextP].start;
-      after = 'You’re ' + mine(nextP);
+      title = d.nextP === 1 ? 'Before school' : gap >= 30 ? 'Lunch' : 'Break';
+      line = 'Period ' + d.nextP + ' starts at ' + next.start;
+      after = 'Next: ' + doing(next);
     } else {
-      var n = daysUntil(ymd(date));
-      big = n;
-      unit = n === 1 ? 'day until school' : 'days until school';
+      big = daysUntil(d.iso);
+      unit = big === 1 ? 'day until school' : 'days until school';
       title = closedReason(now) || (now.getDay() === 0 || now.getDay() === 6 ? 'Weekend' : 'Finished for today');
-      line = 'Back in school on ' + longDate(date);
+      line = 'Showing ' + longDate(d.date);
     }
-    var cells = '';
-    for (p = 1; p <= max; p++) {
-      var code = codeAt(me, day, p);
-      var kind = FT.slotKind(code);
-      var subj = kind === 'free' ? 'free' : kind === 'meeting' ? 'other' : FT.inferSubject(code, me.department);
-      cells += '<li class="s-' + subj + (p === nowP ? ' is-now' : '') + (isToday && mins >= minutesOf(times[p].end) ? ' is-past' : '') + '"' + (p === nowP ? ' aria-current="true"' : '') + '>' +
-        '<span>P' + p + '</span><span>' + esc(times[p].start) + '</span><b>' + (esc(code) || 'Free') + '</b></li>';
-    }
-    $('dbNow').innerHTML = '<div class="db-big">' + big + '<small>' + unit + '</small></div>' + bar +
-      '<h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (after ? '<p>' + esc(after) + '</p>' : '') +
-      '<ol class="db-myday" aria-label="My periods on ' + esc(longDate(date)) + '">' + cells + '</ol>';
+
+    var first = d.periods[0].from;
+    var span = d.periods[d.periods.length - 1].to - first;
+    var pct = function (m) { return ((m - first) / span * 100).toFixed(3) + '%'; };
+    var blocks = d.periods.map(function (s) {
+      var cls = 'db-slot s-' + s.subj + (s.p === d.nowP ? ' is-now' : '') + (s.past ? ' is-past' : '');
+      var pos = 'left:' + pct(s.from) + ';width:' + ((s.to - s.from) / span * 100).toFixed(3) + '%';
+      var top = '<span class="db-slot-top"><b>P' + s.p + '</b> ' + esc(s.start) + '</span>';
+      if (s.code) return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '><div class="' + cls + '">' + top + '<strong>' + esc(s.code) + '</strong>' + (s.covering ? '<span>Cover</span>' : '') + '</div></li>';
+      return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '><button type="button" class="' + cls + '" data-plan="' + s.p + '" data-fk="plan-' + s.p + '" aria-label="' +
+        esc('Period ' + s.p + ', free' + (s.items.length ? ', planned: ' + s.items.map(function (i) { return i.title + (i.done ? ' (done)' : ''); }).join(', ') : '') + '. Plan this period') + '">' + top +
+        (s.items.length ? s.items.slice(0, 2).map(function (i) { return '<span class="db-slot-item' + (i.done ? ' is-done' : '') + '">' + esc(i.title) + '</span>'; }).join('') + (s.items.length > 2 ? '<span>+' + (s.items.length - 2) + ' more</span>' : '')
+          : '<strong>Free</strong><span class="db-slot-add">Plan it</span>') + '</button></li>';
+    }).join('');
+    var left = d.free.filter(function (s) { return !s.past; });
+    var mins = left.reduce(function (n, s) { return n + s.to - Math.max(s.from, d.live ? d.mins : 0); }, 0);
+    var open = left.filter(function (s) { return !s.items.length; }).length;
+    var planned = d.free.reduce(function (n, s) { return n.concat(s.items); }, []);
+    var done = planned.filter(function (i) { return i.done; }).length;
+    var summary = (left.length ? plural(left.length, 'free period') + (d.live ? ' left' : '') + ', ' + mins + ' minutes' : d.live ? 'No free periods left today' : 'No free periods') +
+      (planned.length ? '. ' + done + ' of ' + planned.length + ' planned ' + (planned.length === 1 ? 'job' : 'jobs') + ' done' : '') + '.';
+    var showHead = d.live && d.mins >= first && d.mins <= first + span;
+    paint($('dbNow'), '<div class="db-now"><div class="db-big">' + big + '<small>' + unit + '</small></div>' +
+      '<div class="db-now-text"><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (after ? '<p>' + esc(after) + '</p>' : '') + '</div></div>' +
+      '<div class="db-hours"><div class="db-line-head"><h2>' + (d.live ? 'My day' : 'My ' + esc(d.day)) + '</h2><p>' + esc(summary) + '</p>' +
+      (open && data.store && data.tasks ? '<button type="button" class="db-btn db-btn-sm" data-suggest data-fk="suggest">Suggest a plan</button>' : '') + '</div>' +
+      '<div class="db-track"><div class="db-ruler" aria-hidden="true" style="--n:' + span / 5 + '"></div><ol>' + blocks + '</ol>' +
+      (showHead ? '<div class="db-playhead" aria-hidden="true" style="left:' + pct(d.mins) + '"><span>' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</span></div>' : '') + '</div></div>');
+    if (window.FHDash) window.FHDash.tick(d);
   }
 
   /* ---- Tiles ---- */
@@ -241,7 +339,7 @@
   }
   function word(s) { return num(s); }
   function renderTiles() {
-    var html = '';
+    var html = yearCell();
     var due = upcoming(function (e) { return kindOf(e) === 'reporting'; })[0];
     html += due
       ? tile(href('fh_calendar.html'), countdown(due.date), 'Next deadline, ' + esc(shortDate(parseYmd(due.date))), due.title)
@@ -335,25 +433,30 @@
     });
     var head = '';
     for (p = 1; p <= max; p++) {
-      head += '<th scope="col"' + (p === nowP ? ' class="is-now"' : '') + '><button type="button" data-period="' + p + '" aria-pressed="' + (p === shown) + '" title="Who is free in period ' + p + '">' +
+      head += '<th scope="col"' + (p === nowP ? ' class="is-now"' : '') + '><button type="button" data-period="' + p + '" data-fk="p-' + p + '" aria-pressed="' + (p === shown) + '" title="Who is free in period ' + p + '">' +
         '<b>P' + p + '</b><span>' + esc(times[p] ? times[p].start : '') + '</span></button></th>';
     }
+    var cov = coverOn(ymd(date));
     var body = rows.map(function (r) {
       var cover = teachers.indexOf(r) === -1;
       var cells = '';
+      var away = !!cov && (cover ? cov.extra : cov.absent.indexOf(r.name) !== -1);
       for (var q = 1; q <= max; q++) {
-        var code = codeAt(r, day, q);
+        var given = cover ? '' : coverCode(cov, r.name, q);
+        var code = codeAt(r, day, q) || given;
         var kind = FT.slotKind(code);
         var subj = kind === 'free' ? 'free' : kind === 'meeting' ? 'other' : FT.inferSubject(code, r.department);
         var past = live && times[q] && mins >= minutesOf(times[q].end);
-        cells += '<td class="s-' + subj + (q === nowP ? ' is-now' : q === shown ? ' is-picked' : '') + (past ? ' is-past' : '') + '" title="' +
-          esc((r.name || 'Cover') + ', period ' + q + ': ' + (code || (cover ? 'no cover' : 'free')) + (code && r.room ? ', ' + r.room : '')) + '">' + (esc(code) || (cover ? '' : 'Free')) + '</td>';
+        cells += '<td class="s-' + subj + (q === nowP ? ' is-now' : q === shown ? ' is-picked' : '') + (past ? ' is-past' : '') + (given ? ' is-given' : '') + '" title="' +
+          esc((r.name || 'Cover') + ', period ' + q + ': ' + (given ? 'covering ' : '') + (code || (cover ? 'no cover' : away ? 'absent' : 'free')) + (code && r.room ? ', ' + r.room : '')) + '">' + (esc(code) || (cover || away ? '' : 'Free')) + '</td>';
       }
-      return '<tr' + (cover ? ' class="is-cover"' : r.name === FT.FACULTY_HEAD_NAME ? ' class="is-me"' : '') + '><th scope="row">' + esc(r.short || r.name) + '<small>' + esc(r.room || (cover ? 'Out to cover' : '')) + '</small></th>' + cells + '</tr>';
+      return '<tr class="' + (cover ? 'is-cover' : r.name === FT.FACULTY_HEAD_NAME ? 'is-me' : '') + (away && !cover ? ' is-away' : '') + '"><th scope="row">' +
+        (cover ? esc(r.short) : '<button type="button" data-person="' + esc(r.name) + '" data-fk="who-' + esc(r.name) + '" title="See ' + esc(r.short) + '’s week">' + esc(r.short) + '</button>') +
+        '<small>' + esc(away && !cover ? 'Absent' : r.room || '') + '</small></th>' + cells + '</tr>';
     }).join('');
-    $('dbBoard').innerHTML = '<table class="db-tt"><colgroup><col class="c-name"><col span="' + max + '"></colgroup><thead><tr><td></td>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+    paint($('dbBoard'), '<table class="db-tt"><colgroup><col class="c-name"><col span="' + max + '"></colgroup><thead><tr><td></td>' + head + '</tr></thead><tbody>' + body + '</tbody></table>');
 
-    var free = teachers.filter(function (s) { return !codeAt(s, day, shown); });
+    var free = teachers.filter(function (s) { return !codeAt(s, day, shown) && !coverCode(cov, s.name, shown) && !(cov && cov.absent.indexOf(s.name) !== -1); });
     $('dbBoardFoot').innerHTML = '<b>Free in period ' + shown + '</b>' +
       (free.length ? free.map(function (s) { return '<span class="db-free">' + esc(s.short) + '</span>'; }).join('') : '<span>Nobody</span>') +
       '<span class="db-legend" aria-hidden="true"><span class="s-drama">Drama</span><span class="s-art">Art</span><span class="s-photography">Photography</span><span class="s-other">Other</span></span>';
@@ -371,7 +474,12 @@
   function renderTodo() {
     var items = [];
     var failed = [];
-    function add(level, title, detail, actions) { items.push({ level: level, title: title, detail: detail, actions: actions }); }
+    var hidden = (data.store && data.store.later) || {};
+    var todayIso = ymd(new Date());
+    function add(level, title, detail, actions) {
+      // The title carries the count, so an item that grows comes back.
+      items.push({ level: level, title: title, detail: detail, actions: actions, hidden: hidden[title] > todayIso });
+    }
     function check(key, label) { if (data[key] === null) failed.push(label); return data[key] || []; }
 
     check('requests', 'calendar requests').forEach(function (r) {
@@ -383,7 +491,9 @@
     });
 
     var submitted = check('submitted', 'purchase requests');
-    if (submitted.length) add('urgent', plural(submitted.length, 'purchase request') + ' to approve', 'Oldest sent ' + whenLabel(submitted[0].submitted_at || submitted[0].created_at), linkBtn(href('fh_procurement.html'), 'Review'));
+    if (submitted.length) add('urgent', plural(submitted.length, 'purchase request') + ' to approve',
+      submitted.slice(0, 3).map(function (r) { return subjectName(r) + (data.totals && data.totals[r.id] != null ? ' ' + money(data.totals[r.id]) : ''); }).join(', ') + (submitted.length > 3 ? ' and ' + (submitted.length - 3) + ' more' : '') +
+      '. Oldest sent ' + whenLabel(submitted[0].submitted_at || submitted[0].created_at), linkBtn(href('fh_procurement.html'), 'Review'));
 
     check('budgets', 'budgets').filter(isOver).forEach(function (b) {
       add('urgent', subjectName(b) + ' is ' + money(b.spent_gbp + b.committed_gbp - b.budget_gbp) + ' over budget',
@@ -416,17 +526,22 @@
 
     var rank = { urgent: 0, warn: 1, info: 2 };
     items.sort(function (a, b) { return rank[a.level] - rank[b.level]; });
+    var put = items.filter(function (it) { return it.hidden; });
+    var every = items;
+    if (!showHidden) items = items.filter(function (it) { return !it.hidden; });
     $('dbTodoCount').hidden = !items.length;
     $('dbTodoCount').textContent = items.length;
     $('dbTodoCount').setAttribute('aria-label', plural(items.length, 'item'));
     var html = items.length
       ? '<ul class="db-list db-todo">' + items.map(function (it) {
-        return '<li class="is-' + it.level + '"><div class="db-todo-title">' + esc(it.title) + '</div><div class="db-todo-detail">' + esc(it.detail) + '</div>' +
+        return '<li class="is-' + it.level + '"><div class="db-todo-title">' + esc(it.title) + '</div><div class="db-todo-detail">' + esc(it.detail) +
+          (it.hidden || !data.store ? '' : ' <button type="button" class="db-text-btn" data-later="' + esc(it.title) + '" aria-label="Hide until tomorrow: ' + esc(it.title) + '" title="Hide until tomorrow">Later</button>') + '</div>' +
           '<div class="db-todo-actions">' + it.actions + '</div></li>';
       }).join('') + '</ul>'
-      : failed.length ? '' : '<div class="db-clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>You’re all caught up</div>';
+      : failed.length ? '' : '<div class="db-clear' + (every.length ? ' is-some' : '') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>' + (every.length ? 'Nothing else today' : 'You’re all caught up') + '</div>';
+    if (put.length) html += '<p class="db-note">' + plural(put.length, 'item') + ' hidden until tomorrow. <button type="button" class="db-text-btn" data-show-hidden data-fk="hidden">' + (showHidden ? 'Hide again' : 'Show') + '</button></p>';
     if (failed.length) html += '<p class="db-note">Couldn’t check ' + esc(failed.join(', ')) + '. Use Refresh to try again.</p>';
-    $('dbTodo').innerHTML = html;
+    paint($('dbTodo'), html);
   }
 
   /* ---- My tasks ----
@@ -455,11 +570,11 @@
     tasksKnown = data.allTasks.length;
     data.tasks = window.TeacherTasksService.getHomePreviewTasks({ limit: 500 });
   }
-  function changeTasks(fn, done) {
+  function changeTasks(fn, done, undo) {
     return readTasks().then(fn).then(function () {
       takeTasks();
-      renderTasks(); renderTiles(); renderMeeting(); renderQuality();
-      if (done) toast(done);
+      renderTasks(); renderTiles(); renderMeeting(); renderQuality(); renderNow();
+      if (done) toast(done, undo);
       return true;
     }).catch(function (err) {
       toast((err && err.message) || 'That didn’t save. Try again.');
@@ -471,13 +586,28 @@
     if (data.tasks === undefined) return;
     if (data.tasks === null) { el.innerHTML = '<p class="db-note">Your tasks didn’t load. Use Refresh to try again.</p>'; return; }
     if (!data.tasks.length) { el.innerHTML = '<p class="db-note">No open tasks. Add one above.</p>'; return; }
-    el.innerHTML = '<ul class="db-list">' + data.tasks.slice(0, 12).map(function (t) {
-      var n = t.dueDate ? daysUntil(t.dueDate) : null;
-      var cls = n == null ? '' : n < 0 ? ' is-late' : n <= 3 ? ' is-soon' : '';
-      var due = n == null ? (t.priority === 'high' ? 'High' : '') : n < 0 ? plural(-n, 'day') + ' late' : dayLabel(t.dueDate);
-      return '<li class="db-task"><button type="button" class="db-tick" data-done="' + esc(t.id) + '" aria-label="Mark done: ' + esc(t.title) + '">' + TICK + '</button>' +
-        '<span class="db-task-title">' + esc(t.title) + '</span>' + (due ? '<span class="db-due' + cls + '">' + esc(due) + '</span>' : '') + '</li>';
-    }).join('') + '</ul>' + (data.tasks.length > 12 ? '<p class="db-note">and ' + (data.tasks.length - 12) + ' more on your board</p>' : '');
+    var today = ymd(new Date());
+    paint(el, C.groupTasks(data.tasks, today).map(function (g) {
+      return '<h3 class="db-sub' + (g.key === 'late' ? ' is-late' : '') + '">' + g.label + ' <span>' + g.tasks.length + '</span></h3><ul class="db-list">' + g.tasks.map(function (t) {
+        var n = t.dueDate ? daysUntil(t.dueDate) : null;
+        var due = n == null || n === 0 ? '' : n < 0 ? plural(-n, 'day') + ' late' : dayLabel(t.dueDate);
+        var isOpen = openTask === t.id;
+        return '<li class="db-task' + (isOpen ? ' is-open' : '') + '" draggable="' + !isOpen + '" data-drag="' + esc(t.id) + '"><button type="button" class="db-tick" data-done="' + esc(t.id) + '" aria-label="Mark done: ' + esc(t.title) + '">' + TICK + '</button>' +
+          '<button type="button" class="db-task-title" data-open-task="' + esc(t.id) + '" data-fk="task-' + esc(t.id) + '" aria-expanded="' + isOpen + '">' + (t.priority === 'high' ? '<i class="db-high" title="Important"></i><span class="db-sr">Important: </span>' : '') + esc(t.title) + '</button>' +
+          (due ? '<span class="db-due' + (n < 0 ? ' is-late' : '') + '">' + esc(due) + '</span>' : '') + (isOpen ? taskEditor(t, today) : '') + '</li>';
+      }).join('') + '</ul>';
+    }).join(''));
+  }
+  function taskEditor(t, today) {
+    var now = parseYmd(today);
+    var quick = [['Today', today], ['Tomorrow', ymd(addDays(now, 1))], ['Next week', ymd(addDays(mondayOf(now), 7))], ['No date', '']];
+    return '<form class="db-edit" data-edit="' + esc(t.id) + '"><input type="text" name="title" maxlength="200" value="' + esc(t.title) + '" data-fk="edit-title" aria-label="Task">' +
+      '<div class="db-chips">' + quick.map(function (q) {
+        return '<button type="button" class="db-link-btn" data-set-due="' + q[1] + '" data-fk="due-' + q[0] + '" aria-pressed="' + ((t.dueDate || '') === q[1]) + '">' + q[0] + '</button>';
+      }).join('') + '<input type="date" name="due" value="' + esc(t.dueDate || '') + '" data-fk="edit-due" aria-label="Due date"></div>' +
+      '<div class="db-chips"><button type="button" class="db-link-btn" data-set-high data-fk="edit-high" aria-pressed="' + (t.priority === 'high') + '">Important</button>' +
+      '<button type="button" class="db-link-btn" data-focus-on="' + esc(t.id) + '">Focus on this</button>' +
+      '<button type="submit" class="db-btn db-btn-sm db-btn-primary">Save</button></div></form>';
   }
   function taskLine(text, title) {
     var added = (data.allTasks || []).some(function (t) { return t.title === title; });
@@ -526,10 +656,17 @@
     ((row && row.categories) || []).forEach(function (c) {
       c.items.forEach(function (item) { lines.push(taskLine(item, item + ' (' + name + ')')); });
     });
-    var year = schoolYear();
-    var visits = data.visits ? data.visits.filter(function (v) { return !v.metadata || v.metadata.status !== 'draft'; }).length : null;
-    el.innerHTML = (lines.length ? '<ul class="db-list">' + lines.join('') + '</ul>' : '<p class="db-note">Nothing on the Quality Calendar for ' + name + '.</p>') +
-      (visits == null ? '' : '<p class="db-note" style="margin-top:12px">' + (visits ? plural(visits, 'class visit') : 'No class visits') + ' recorded in ' + year + '. <a href="faculty-hub.html?panel=embed-class-visit">Class Visits</a></p>');
+    var html = lines.length ? '<ul class="db-list">' + lines.join('') + '</ul>' : '<p class="db-note">Nothing on the Quality Calendar for ' + name + '.</p>';
+    var FT = window.FacultyTimetableData;
+    if (data.visits && FT) {
+      var team = C.visitCoverage(FT.allStaff().filter(function (x) { return x.name !== FT.FACULTY_HEAD_NAME; }), data.visits);
+      var seen = team.filter(function (x) { return x.count; }).length;
+      html += '<div class="db-visits"><h3 class="db-sub">Class visits, ' + seen + ' of ' + team.length + ' teachers this session <a href="faculty-hub.html?panel=embed-class-visit">Record one</a></h3><ul class="db-list" title="Matched by the surname on each visit form">' +
+        team.sort(function (a, b) { return a.last.localeCompare(b.last) || a.short.localeCompare(b.short); }).map(function (x) {
+          return '<li' + (x.count ? '' : ' class="is-none"') + '><b>' + esc(x.short) + '</b>' + (x.count ? esc(parseYmd(x.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : 'Not yet') + '</li>';
+        }).join('') + '</ul></div>';
+    } else if (data.visits === null) html += '<p class="db-note" style="margin-top:8px">Class visits didn’t load.</p>';
+    paint(el, html);
   }
   function schoolYear() { return window.PurchaseOrderService.getCurrentAcademicYear(); }
 
@@ -622,9 +759,45 @@
     function stat(n, label, tab) { return '<a href="' + href('fh_announcements.html?tab=' + tab) + '"><b>' + n + '</b>' + label + '</a>'; }
     var rows = scheduled.slice(0, 2).map(function (a) { return [a.title, 'Goes live ' + whenLabel(a.publish_at)]; })
       .concat(live.slice(0, 3).map(function (a) { return [a.title, 'Live since ' + whenLabel(a.posted_at)]; })).slice(0, 4);
-    el.innerHTML = '<div class="db-stats">' + stat(live.length, 'Live', 'live') + stat(scheduled.length, 'Scheduled', 'scheduled') + stat(by('draft').length, 'Drafts', 'draft') + '</div>' +
+    var FF = window.FacultyFocus;
+    var focus = data.focus ? data.focus.focus : '';
+    paint(el, (FF ? '<form class="db-add" id="dbFocusForm"><input type="text" name="focus" maxlength="180" value="' + esc(focus) + '" data-fk="focus" autocomplete="off" placeholder="Set the faculty focus" aria-label="Faculty focus for the week of ' + esc(shortDate(parseYmd(focusWeek()))) + '">' +
+      '<button type="submit" class="db-btn db-btn-sm db-btn-primary">Save</button></form><p class="db-note db-focus-note">Faculty focus from ' + esc(parseYmd(focusWeek()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })) + ', seen by all staff.</p>' : '') +
+      '<div class="db-stats">' + stat(live.length, 'Live', 'live') + stat(scheduled.length, 'Scheduled', 'scheduled') + stat(by('draft').length, 'Drafts', 'draft') + '</div>' +
       (rows.length ? '<ul class="db-list">' + rows.map(function (r) { return '<li class="db-item"><div class="db-item-title">' + esc(r[0]) + '</div><div class="db-item-meta">' + esc(r[1]) + '</div></li>'; }).join('') + '</ul>'
-        : '<p class="db-note">No live or scheduled announcements.</p>');
+        : '<p class="db-note">No live or scheduled announcements.</p>'));
+  }
+  // This week, or in a holiday the week school comes back.
+  function focusWeek() { return window.FacultyFocus.mondayISO(nextSchoolDay(new Date()) || new Date()); }
+
+  /* ---- The day plan and hidden items, saved to the account ----
+     Each change reads the saved copy first and only writes if nobody else has since,
+     so a second device can never wipe it. */
+  function changeStore(fn, retried) {
+    var ds = window.DataService;
+    var today = ymd(new Date());
+    return ds.getWithVersion(STORE_KEY).then(function (row) {
+      var next = { version: 1, plan: {}, later: {} };
+      var had = row.data || {};
+      Object.keys(had.plan || {}).forEach(function (d) { if (d >= ymd(addDays(new Date(), -7))) next.plan[d] = had.plan[d]; });
+      Object.keys(had.later || {}).forEach(function (k) { if (had.later[k] > today) next.later[k] = had.later[k]; });
+      fn(next);
+      return ds.setIfUnchanged(STORE_KEY, next, row.updatedAt).then(function () { data.store = next; });
+    }).then(function () {
+      renderNow(); renderTodo();
+      return true;
+    }).catch(function (err) {
+      if (err && err.code === 'conflict' && !retried) return changeStore(fn, true);
+      toast('That didn’t save. Try again.');
+      return false;
+    });
+  }
+  function setPlan(iso, period, ids) {
+    return changeStore(function (st) {
+      var day = st.plan[iso] = st.plan[iso] || {};
+      if (ids.length) day[period] = ids;
+      else delete day[period];
+    });
   }
 
   // One entry per class: how many of its pupils have any score entered online.
@@ -694,7 +867,12 @@
       into('events', function () { return ds.getSharedCalendarEvents(); }),
       into('meetings', function () { return ds.listDepartmentMeetings(); }),
       into('budgets', function () { return po.getDashboardStats(po.getCurrentAcademicYear()); }),
-      into('submitted', function () { return po.listSubmittedForAdmin(); }),
+      into('submitted', function () { return po.listSubmittedForAdmin(); }).then(function () {
+        if (!data.submitted || !data.submitted.length) return null;
+        return safe(function () { return po.sumLineTotalsByRequestIds(data.submitted.map(function (r) { return r.id; })); }).then(function (t) { data.totals = t; });
+      }),
+      into('store', function () { return ds.getWithVersion(STORE_KEY).then(function (r) { return r.data || { version: 1, plan: {}, later: {} }; }); }),
+      into('focus', function () { return window.FacultyFocus.get(focusWeek()); }),
       into('approved', function () { return po.listApprovedForAdmin(); }),
       into('planner', function () { return window.DmPlannerService.loadPlanner(); }),
       into('visits', function () { return window.ClassVisitService.getVisits(po.getCurrentAcademicYear()); }),
@@ -746,6 +924,8 @@
     if (again) again.focus();
   });
   $('dbBoard').addEventListener('click', function (e) {
+    var who = e.target.closest('[data-person]');
+    if (who) { window.FHDash.openPerson(who.getAttribute('data-person')); return; }
     var b = e.target.closest('[data-period]');
     if (!b) return;
     pickedPeriod = Number(b.getAttribute('data-period'));
@@ -764,11 +944,107 @@
         .then(function (ok) { if (!ok) add.disabled = false; });
     } else if (done) {
       done.disabled = true;
-      changeTasks(function () {
-        // Set it done rather than toggling: it may already be ticked on another device.
-        return window.TeacherTasksService.updateTask(done.getAttribute('data-done'), { status: 'completed' });
-      }, 'Done.').then(function (ok) { if (!ok) done.disabled = false; });
+      finishTask(done.getAttribute('data-done')).then(function (ok) { if (!ok) done.disabled = false; });
     }
+  });
+  // Set it done rather than toggling: it may already be ticked on another device.
+  function finishTask(id) {
+    var was = (data.allTasks || []).filter(function (t) { return t.id === id; })[0];
+    return changeTasks(function () { return window.TeacherTasksService.updateTask(id, { status: 'completed' }); }, 'Done.', function () {
+      changeTasks(function () { return window.TeacherTasksService.updateTask(id, { status: was && was.status !== 'completed' ? was.status : 'todo' }); }, 'Put back.');
+    });
+  }
+  function updateTask(id, patch, msg) {
+    return changeTasks(function () { return window.TeacherTasksService.updateTask(id, patch); }, msg);
+  }
+  function addTask(text) {
+    var got = C.parseCapture(text, new Date());
+    return changeTasks(function () {
+      return window.TeacherTasksService.addTask('todo', { title: got.title, dueDate: got.date || null, priority: got.high ? 'high' : 'normal' });
+    }, 'Task added' + (got.date ? ', due ' + dayLabel(got.date).replace(/^T/, 't') : '') + '.');
+  }
+
+  $('dbTasks').addEventListener('click', function (e) {
+    var open = e.target.closest('[data-open-task]');
+    var due = e.target.closest('[data-set-due]');
+    var high = e.target.closest('[data-set-high]');
+    var focus = e.target.closest('[data-focus-on]');
+    if (open) {
+      var id = open.getAttribute('data-open-task');
+      openTask = openTask === id ? null : id;
+      renderTasks();
+      var form = $('dbTasks').querySelector('.db-edit');
+      if (form) form.closest('li').scrollIntoView({ block: 'nearest' });
+    } else if (due) updateTask(openTask, { dueDate: due.getAttribute('data-set-due') || null }, 'Date changed.');
+    else if (high) updateTask(openTask, { priority: high.getAttribute('aria-pressed') === 'true' ? 'normal' : 'high' });
+    else if (focus) window.FHDash.focusOn(focus.getAttribute('data-focus-on'));
+  });
+  $('dbTasks').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target;
+    var title = f.elements.title.value.trim();
+    if (!title) { f.elements.title.focus(); return; }
+    updateTask(f.getAttribute('data-edit'), { title: title, dueDate: f.elements.due.value || null }, 'Saved.').then(function (ok) {
+      if (!ok) return;
+      openTask = null;
+      renderTasks();
+    });
+  });
+
+  /* Drag a task onto a free period. The same thing works from the period's own button. */
+  $('dbTasks').addEventListener('dragstart', function (e) {
+    var row = e.target.closest && e.target.closest('[data-drag]');
+    if (!row) return;
+    e.dataTransfer.setData('text/x-task', row.getAttribute('data-drag'));
+    e.dataTransfer.effectAllowed = 'copy';
+    $('dbNow').classList.add('is-dropping');
+  });
+  $('dbTasks').addEventListener('dragend', function () { $('dbNow').classList.remove('is-dropping'); });
+  $('dbNow').addEventListener('dragover', function (e) { if (e.target.closest('[data-plan]') && data.store) e.preventDefault(); });
+  $('dbNow').addEventListener('drop', function (e) {
+    var slot = e.target.closest('[data-plan]');
+    var id = e.dataTransfer.getData('text/x-task');
+    if (!slot || !id) return;
+    e.preventDefault();
+    var p = slot.getAttribute('data-plan');
+    var iso = myDay().iso;
+    changeStore(function (st) {
+      var day = st.plan[iso] = st.plan[iso] || {};
+      // A job sits in one period at a time.
+      Object.keys(day).forEach(function (k) { day[k] = day[k].filter(function (x) { return x !== id; }); if (!day[k].length) delete day[k]; });
+      day[p] = (day[p] || []).concat(id);
+    });
+  });
+  $('dbNow').addEventListener('click', function (e) {
+    var slot = e.target.closest('[data-plan]');
+    if (slot) window.FHDash.openPlan(Number(slot.getAttribute('data-plan')));
+    else if (e.target.closest('[data-suggest]')) suggestDay();
+  });
+  function suggestDay() {
+    var d = myDay();
+    if (!d || !data.tasks || !data.store) { toast('Your tasks haven’t loaded yet.'); return; }
+    var free = d.free.filter(function (s) { return !s.past; }).map(function (s) { return s.p; });
+    var old = planFor(d.iso);
+    // Ids that no longer lead anywhere should not hold a period.
+    var clean = {};
+    Object.keys(old).forEach(function (p) { var ids = old[p].filter(planItem); if (ids.length) clean[p] = ids; });
+    var next = C.suggestPlan(free, clean, data.tasks, ymd(new Date()));
+    if (JSON.stringify(next) === JSON.stringify(clean)) { toast(free.length ? 'No more open tasks to plan in.' : 'No free periods left to plan.'); return; }
+    changeStore(function (st) { st.plan[d.iso] = next; }).then(function (ok) {
+      if (ok) toast('Planned, most pressing first.', function () { changeStore(function (st) { st.plan[d.iso] = old; }); });
+    });
+  }
+  $('dbAnn').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button');
+    var text = e.target.elements.focus.value.trim();
+    btn.disabled = true;
+    window.FacultyFocus.set(focusWeek(), text).then(function (row) {
+      data.focus = row;
+      e.target.elements.focus.defaultValue = text;
+      renderAnnouncements();
+      toast(row ? 'Faculty focus saved. Teachers can see it now.' : 'Faculty focus cleared.');
+    }).catch(function (err) { btn.disabled = false; toast(err.message || 'That didn’t save. Try again.'); });
   });
   $('dbTaskForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -776,7 +1052,7 @@
     var title = input.value.trim();
     if (!title || input.readOnly) return;
     input.readOnly = true;
-    changeTasks(function () { return window.TeacherTasksService.addTask('todo', { title: title }); }).then(function (ok) {
+    addTask(title).then(function (ok) {
       input.readOnly = false;
       if (ok) input.value = '';
       input.focus();
@@ -807,6 +1083,17 @@
   });
 
   $('dbTodo').addEventListener('click', function (e) {
+    var later = e.target.closest('[data-later]');
+    if (later) {
+      var key = later.getAttribute('data-later');
+      later.disabled = true;
+      changeStore(function (st) { st.later[key] = ymd(addDays(new Date(), 1)); }).then(function (ok) {
+        if (!ok) { later.disabled = false; return; }
+        toast('Hidden until tomorrow.', function () { changeStore(function (st) { delete st.later[key]; }); });
+      });
+      return;
+    }
+    if (e.target.closest('[data-show-hidden]')) { showHidden = !showHidden; renderTodo(); return; }
     var approve = e.target.closest('[data-approve]');
     var btn = approve || e.target.closest('[data-decline]');
     if (!btn) return;
@@ -833,8 +1120,7 @@
     if (document.visibilityState === 'hidden') return;
     renderHead();
     renderNow();
-    // Repainting the board would drop keyboard focus from its buttons.
-    if (!$('dbBoard').contains(document.activeElement) && !$('dbDays').contains(document.activeElement)) {
+    if (!$('dbDays').contains(document.activeElement)) {
       var left = $('dbBoard').scrollLeft;
       renderBoard();
       $('dbBoard').scrollLeft = left;
@@ -866,6 +1152,37 @@
     setInterval(keepFresh, 30000);
     document.addEventListener('visibilitychange', keepFresh);
   }
+  window.addEventListener('schoolwork-change', function () { renderNow(); });
+
+  window.FHDash = {
+    data: data, cover: null, days: DAY_NAMES,
+    esc: esc, paint: paint, toast: toast, plural: plural, ymd: ymd, parseYmd: parseYmd, addDays: addDays, mondayOf: mondayOf, minutesOf: minutesOf,
+    longDate: longDate, shortDate: shortDate, dayLabel: dayLabel, safe: safe,
+    boardDate: boardDate, nextSchoolDay: nextSchoolDay, isSchoolDay: isSchoolDay, myDay: myDay, codeAt: codeAt, upcoming: upcoming, nextMeeting: nextMeeting,
+    planItem: planItem, planFor: planFor, setPlan: setPlan, schoolWork: schoolWork, suggestDay: suggestDay,
+    addTask: addTask, finishTask: finishTask, load: load, renderNow: renderNow, renderBoard: renderBoard,
+    showTask: function (id) {
+      openTask = id;
+      renderTasks();
+      var row = $('dbTasks').querySelector('[data-open-task="' + CSS.escape(id) + '"]');
+      if (row) { row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }); }
+    },
+    showDate: function (iso) {
+      calMonth = new Date(parseYmd(iso).getFullYear(), parseYmd(iso).getMonth(), 1);
+      calDay = iso;
+      renderCalendar();
+      $('dbCalTitle').scrollIntoView({ block: 'center' });
+    },
+    showBoard: function (date, period) {
+      pickedDay = ymd(date) === ymd(boardDate(true)) ? null : date;
+      pickedPeriod = period || null;
+      renderBoard();
+      $('dbBoardTitle').scrollIntoView({ block: 'center' });
+    },
+    // Replaced by the tools once they load.
+    tick: function () {}
+  };
+
   renderHead();
   renderNow();
   renderTiles();
