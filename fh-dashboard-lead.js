@@ -525,6 +525,7 @@
     ['Wrap up', 'See what got done and move the rest', function () { openRitual('wrap'); }, 'end of day finish review', 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'],
     ['Find a time', 'When everyone you need is free', openFind, 'meeting availability common free slot', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4'],
     ['Cover', 'Who is off, and who can take their classes', function () { D.openCover(); }, '', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 12-5M16 19h6M19 16v6'],
+    ['Meeting notes', 'Your own private log of meetings you go to', function () { window.location.href = window.fhNavHref('fh_notes.html?new=1'); }, 'pt meeting write log minutes', 'M5 3h10l4 4v14H5zM9 10h6M9 14h6M9 18h3'],
     ['Run a meeting', 'Agenda, clock, notes and actions', openMeeting, 'dm department minutes agenda', 'M4 5h16M4 10h10M4 15h7M18 13v4l2 2'],
     ['Announcement notes', 'Jot them down all week, then write them up', function () { D.openAnnNotes(); }, 'staff update post jot', 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4'],
     ['Weekly briefing', 'Draft an update for staff', D.openBriefing, '', 'M4 4h16v12H9l-5 4z'],

@@ -194,5 +194,8 @@
     return lines.length > 1 && lines.every(function (l) { return bullet.test(l); }) ? lines.map(function (l) { return l.replace(bullet, ''); }) : [String(text || '').trim()].filter(Boolean);
   }
 
-  global.AnnouncementWriter = { write: write, roundUp: roundUp, splitNotes: splitNotes };
+  /** A note with its days spelled out from the day it was written, so it can be written up later. */
+  function fullDates(text, day) { return expandDates(tidy(String(text)), midnight(day), []).text; }
+
+  global.AnnouncementWriter = { fullDates: fullDates, write: write, roundUp: roundUp, splitNotes: splitNotes };
 })(typeof window !== 'undefined' ? window : globalThis);

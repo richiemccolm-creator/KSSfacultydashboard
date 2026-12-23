@@ -76,4 +76,9 @@ test('round-up and pasted lists', () => {
   assert.deepEqual(plain(W.splitNotes('- one\n- two')), ['one', 'two']);
   assert.deepEqual(plain(W.splitNotes('one\n- two')), ['one\n- two']);
 });
+test('days spelled out from the day of the meeting', () => {
+  const told = W.fullDates('Prelim marks due Friday 3.30', new Date(2027, 0, 5));
+  assert.equal(told, 'Prelim marks due Friday 8 January, 3.30');
+  assert.equal(W.fullDates(told, TUE), told);
+});
 console.log(`announcement-writer: ${passed} tests passed`);

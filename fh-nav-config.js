@@ -16,11 +16,12 @@ window.FH_NAV = {
     href: 'faculty_head_hub.html',
     paths: ['faculty_head_hub.html']
   },
-  // The six places in the hub. A section with children shows them as a
+  // The seven places in the hub. A section with children shows them as a
   // second row of tabs while you are inside it.
   primary: [
     { id: 'overview', label: 'Overview', href: 'faculty_head_hub.html', paths: ['faculty_head_hub.html'] },
     { id: 'announcements', label: 'Announcements', href: 'fh_announcements.html', paths: ['fh_announcements.html'] },
+    { id: 'notes', label: 'Meeting notes', href: 'fh_notes.html', paths: ['fh_notes.html'] },
     { id: 'calendar', label: 'Calendar', href: 'fh_calendar.html', paths: ['fh_calendar.html'] },
     {
       id: 'tracking',

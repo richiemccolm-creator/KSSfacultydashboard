@@ -40,7 +40,9 @@
   function current() { return together ? [round] : items; }
   function included() { return current().filter(function (it) { return it.on; }); }
 
+  // The meeting notes page has the pop-out but not these buttons.
   function count() {
+    if (!$('dbAnnNotes')) return;
     $('dbAnnNotes').textContent = notes && notes.length ? 'Notes (' + notes.length + ')' : 'Notes';
   }
   function load() {
@@ -313,7 +315,26 @@
     }
   }
 
+  /* From the meeting notes page: saves each line as a note, then writes up just those. Resolves with how many were saved. */
+  D.writeNotes = function (texts) {
+    var ids = [];
+    return load().then(function () {
+      if (problem) throw new Error(problem);
+      return texts.reduce(function (chain, text) {
+        return chain.then(function () { return N.add(text); }).then(function (n) { notes.push(n); ids.push(n.id); });
+      }, Promise.resolve());
+    }).then(function () {
+      notes.forEach(function (n) { left[n.id] = ids.indexOf(n.id) === -1; });
+      items = [];
+      view = 'notes';
+      open();
+      write();
+      return ids.length;
+    }).catch(function (err) { D.toast(message(err)); return ids.length; });
+  };
+
   D.openAnnNotes = open;
+  if (!$('dbAnnNotes')) return;
   $('dbAnnNotes').addEventListener('click', open);
   $('dbAnnNew').addEventListener('click', function (e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;

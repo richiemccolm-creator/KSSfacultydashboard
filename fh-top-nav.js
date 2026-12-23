@@ -1,7 +1,7 @@
 /**
  * Faculty Head Hub navigation: one sticky bar on every hub page, at every width.
  * Row 1 links back to the staff hub (hidden when the hub is embedded in it).
- * Row 2 holds the six sections from FH_NAV.primary. When the current section
+ * Row 2 holds the seven sections from FH_NAV.primary. When the current section
  * has children (Classes & Staff, Leadership), row 3 shows them.
  *
  * On a wide screen, outside the staff hub, the same bar becomes a navy sidebar
@@ -31,6 +31,7 @@
   var ICONS = {
     overview: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     announcements: '<path d="M3 11v2a1 1 0 0 0 1 1h3l9 5V5L7 10H4a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
+    notes: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
     calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
     tracking: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
     people: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 4.2a4 4 0 0 1 0 7.6M22 21v-1a5 5 0 0 0-3.5-4.8"/>',

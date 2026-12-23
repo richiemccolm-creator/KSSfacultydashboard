@@ -112,6 +112,7 @@ test.describe("Faculty Head Hub page assets", () => {
     const pages = [
       "fh_calendar.html",
       "fh_announcements.html",
+      "fh_notes.html",
       "fh_staff.html",
       "fh_procurement.html",
       "fh_department_meetings.html",
