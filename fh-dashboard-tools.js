@@ -276,7 +276,7 @@
           save.disabled = true;
           window.DataService.createAnnouncement({ title: title, body: drafts[which], status: 'draft' }).then(function () {
             D.toast('Saved as a draft. Staff can’t see it until you post it.');
-            D.load(false);
+            D.load();
           }).catch(function (err) { save.disabled = false; D.toast((err && err.message) || 'That didn’t save. Try again.'); });
         }
       }, true);
@@ -434,7 +434,7 @@
       { label: remind ? 'Turn off bell reminders' : 'Turn on bell reminders', more: 'notifications alerts class', hint: 'Setting', run: function () { setReminders(!remind); } },
       { label: dark() ? 'Use the light theme' : 'Use the dark theme', more: 'night mode colours', hint: 'Setting', run: flipTheme }
     ].concat(D.moreActions || [], [
-      { label: 'Refresh the dashboard', more: 'reload update', hint: 'Tool', run: function () { D.load(true); } }
+      { label: 'Refresh the dashboard', more: 'reload update', hint: 'Tool', run: function () { D.load(); } }
     ]);
   }
   function people() {

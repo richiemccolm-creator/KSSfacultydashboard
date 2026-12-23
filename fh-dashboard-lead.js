@@ -431,7 +431,7 @@
       try { localStorage.removeItem(MEET_KEY); } catch (e) { /* storage blocked: nothing was kept */ }
       $('dbMeeting').close();
       D.toast('Minutes saved in Meetings & Minutes.');
-      D.load(false);
+      D.load();
     }).catch(function (err) { button.disabled = false; D.toast(((err && err.message) || 'That didn’t save.') + ' Your notes are still here.'); });
   }
   $('dbMeeting').addEventListener('close', function () { if (meet) runMeet(false); });
@@ -493,7 +493,7 @@
 
   /* ---- Choose panels, remembered in this browser ---- */
 
-  var PANELS = [['ahead', 'The next 12 weeks'], ['work', 'School work'], ['tasks', 'My tasks'], ['calendar', 'Calendar'], ['meeting', 'Next meeting'], ['announcements', 'Announcements'], ['quality', 'Quality focus'], ['budgets', 'Budgets'], ['scores', 'Online tracker scores']];
+  var PANELS = [['ahead', 'The next 12 weeks'], ['work', 'School work'], ['tasks', 'My tasks'], ['calendar', 'Calendar'], ['meeting', 'Next meeting'], ['announcements', 'Announcements'], ['quality', 'Quality focus'], ['budgets', 'Budgets']];
   function hiddenPanels() { try { return JSON.parse(D.kept('fh-hidden-panels')) || []; } catch (e) { return []; } }
   function applyPanels() {
     var off = hiddenPanels();

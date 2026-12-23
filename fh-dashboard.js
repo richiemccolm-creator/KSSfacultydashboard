@@ -4,8 +4,7 @@
  * its own panel and never blanks the page.
  *
  * It is meant to be left open: the clock and board repaint every 30 seconds, and
- * the data reloads every 10 minutes while the page is on screen. The online tracker
- * scores load once and on Refresh only, because each read is written to the audit log.
+ * the data reloads every 10 minutes while the page is on screen.
  *
  * fh-dashboard-core.js does the working out. fh-dashboard-tools.js holds everything that
  * opens over the page (search, cover, briefing, planning, focus) and talks to this file
@@ -514,13 +513,6 @@
     var approved = data.approved || [];
     if (approved.length) add('warn', plural(approved.length, 'approved order') + ' waiting on the office', 'Mark as processed once the order has gone through.', linkBtn(href('fh_procurement.html'), 'Open orders'));
 
-    var gaps = check('tracking', 'online tracker scores').filter(function (t) { return t.scored < t.total; });
-    if (gaps.length) {
-      add('warn', plural(gaps.length, 'class', 'classes') + ' with pupils missing online scores',
-        gaps.slice(0, 3).map(function (t) { return t.label + ' (' + t.scored + ' of ' + t.total + ')'; }).join(', ') + (gaps.length > 3 ? ' and ' + (gaps.length - 3) + ' more' : ''),
-        linkBtn(href('fh_tracking_online.html'), 'Open tracking'));
-    }
-
     var anns = check('announcements', 'announcements');
     var drafts = anns.filter(function (a) { return a.state === 'draft'; });
     if (drafts.length) add('info', plural(drafts.length, 'announcement draft') + ' not posted yet', drafts.slice(0, 2).map(function (a) { return a.title; }).join(', ') + (drafts.length > 2 ? ' and ' + (drafts.length - 2) + ' more' : ''), linkBtn(href('fh_announcements.html?tab=draft'), 'Review drafts'));
@@ -728,7 +720,7 @@
       (rows.length ? '<ul class="db-list db-scroll">' + rows.map(agendaRow).join('') + '</ul>' : '<p class="db-note">Nothing planned.</p>') + '</div>';
   }
 
-  /* ---- Budgets, announcements, scores ---- */
+  /* ---- Budgets and announcements ---- */
 
   function renderBudget() {
     var el = $('dbBudget');
@@ -810,51 +802,11 @@
     });
   }
 
-  // One entry per class: how many of its pupils have any score entered online.
-  function trackingByClass(rows) {
-    var out = [];
-    (rows || []).forEach(function (r) {
-      if (!r || (r.data_type !== 'drama-v3' && r.data_type !== 'art-v2')) return;
-      var subj = r.data_type === 'drama-v3' ? 'Drama' : 'Art';
-      var pupils = (r.data && r.data.pupils) || {};
-      var scores = (r.data && r.data.scores) || {};
-      Object.keys(pupils).forEach(function (yg) {
-        Object.keys(pupils[yg] || {}).forEach(function (cls) {
-          var list = Array.isArray(pupils[yg][cls]) ? pupils[yg][cls] : [];
-          if (!list.length) return;
-          var scored = list.filter(function (p) {
-            var s = p && p.id && scores[yg] && scores[yg][p.id];
-            return s && Object.keys(s).length;
-          }).length;
-          out.push({ cls: cls, subject: subj, label: cls + ' ' + subj, teacher: r.teacherName && r.teacherName !== 'Unknown' ? r.teacherName : '', scored: scored, total: list.length });
-        });
-      });
-    });
-    return out.sort(function (a, b) { return a.scored / a.total - b.scored / b.total || a.label.localeCompare(b.label); });
-  }
-  function renderTracking() {
-    var el = $('dbTrack');
-    if (data.tracking === undefined) return;
-    if (data.tracking === null) { el.innerHTML = '<p class="db-note">The scores didn’t load.</p>'; return; }
-    if (!data.tracking.length) { el.innerHTML = '<p class="db-note">No classes in the online trackers yet.</p>'; return; }
-    var done = data.tracking.filter(function (c) { return c.scored >= c.total; }).length;
-    el.innerHTML = '<div class="db-track-top"><b>' + done + '<span> of ' + data.tracking.length + '</span></b><p>classes have a score for every pupil. Darker is more complete.</p></div>' +
-      ['Drama', 'Art'].map(function (subj) {
-        var list = data.tracking.filter(function (c) { return c.subject === subj; }).sort(function (a, b) { return a.cls.localeCompare(b.cls); });
-        if (!list.length) return '';
-        return '<h3 class="db-sub">' + subj + '</h3><div class="db-heat">' + list.map(function (c) {
-          var pct = Math.floor(c.scored / c.total * 100);
-          var step = pct === 0 ? 0 : pct < 50 ? 1 : pct < 80 ? 2 : pct < 100 ? 3 : 4;
-          return '<span class="h' + step + '" title="' + esc(c.label + (c.teacher ? ', ' + c.teacher : '') + ': ' + c.scored + ' of ' + c.total + ' pupils') + '">' + esc(c.cls) + '<small>' + pct + '%</small></span>';
-        }).join('') + '</div>';
-      }).join('');
-  }
-
   /* ---- Load ---- */
 
   function renderAll() {
     renderHead(); renderNow(); renderTiles(); renderBoard(); renderTodo(); renderTasks(); renderMeeting();
-    renderQuality(); renderCalendar(); renderBudget(); renderAnnouncements(); renderTracking();
+    renderQuality(); renderCalendar(); renderBudget(); renderAnnouncements();
   }
 
   // On a phone the board scrolls sideways; start at the period that is on now.
@@ -880,7 +832,7 @@
     });
   }
 
-  function load(full) {
+  function load() {
     if (loading) return Promise.resolve();
     loading = true;
     $('dbRefresh').classList.add('is-busy');
@@ -905,7 +857,6 @@
       readTasks().then(takeTasks).catch(function () { data.tasks = null; }),
       window.FHDash.loadNotes()
     ];
-    if (full) jobs.push(into('tracking', function () { return ds.getAllForMonitoring().then(trackingByClass); }));
     return Promise.all(jobs).then(function () {
       var first = !lastLoad;
       lastLoad = Date.now();
@@ -933,7 +884,7 @@
     };
   }
 
-  $('dbRefresh').addEventListener('click', function () { load(true); });
+  $('dbRefresh').addEventListener('click', function () { load(); });
 
   $('dbDays').addEventListener('click', function (e) {
     var b = e.target.closest('[data-day]');
@@ -1135,7 +1086,7 @@
       renderBoard();
       $('dbBoard').scrollLeft = left;
     }
-    if (lastLoad && Date.now() - lastLoad > RELOAD_MS) load(false);
+    if (lastLoad && Date.now() - lastLoad > RELOAD_MS) load();
   }
 
   function loadName() {
@@ -1157,7 +1108,7 @@
     if (started) return;
     started = true;
     loadName();
-    load(true);
+    load();
     if (window.SchoolWorkHome) window.SchoolWorkHome.render();
     setInterval(keepFresh, 30000);
     document.addEventListener('visibilitychange', keepFresh);
