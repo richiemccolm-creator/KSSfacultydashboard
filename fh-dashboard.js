@@ -807,6 +807,7 @@
   function renderAll() {
     renderHead(); renderNow(); renderTiles(); renderBoard(); renderTodo(); renderTasks(); renderMeeting();
     renderQuality(); renderCalendar(); renderBudget(); renderAnnouncements();
+    if (window.SchoolWorkHome) window.SchoolWorkHome.redraw();
   }
 
   // On a phone the board scrolls sideways; start at the period that is on now.
@@ -1112,6 +1113,20 @@
     if (window.SchoolWorkHome) window.SchoolWorkHome.render();
     setInterval(keepFresh, 30000);
     document.addEventListener('visibilitychange', keepFresh);
+  }
+  // School work shows each day's calendar dates, like the full School work page.
+  if (window.SchoolWorkHome) {
+    window.SchoolWorkHome.datesOn = function (iso) {
+      return eventsOn(iso).map(function (e) { return { title: e.title, kind: kindOf(e), mine: e.mine, event: e }; });
+    };
+    $('homeSchoolWeek').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sw-date]');
+      if (!b) return;
+      var iso = b.getAttribute('data-sw-date');
+      var ev = eventsOn(iso)[b.getAttribute('data-sw-date-i')];
+      if (ev && (ev.mine || ev.id)) window.FHDash.openEvent(ev);
+      else window.FHDash.showDate(iso);
+    });
   }
   window.addEventListener('schoolwork-change', function () { renderNow(); });
 

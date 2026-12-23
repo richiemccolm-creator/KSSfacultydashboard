@@ -430,7 +430,7 @@
       { label: 'Write the weekly briefing', more: 'email staff update bulletin', hint: 'Tool', run: openBriefing },
       { label: 'Suggest a plan for my free periods', more: 'day organise', hint: 'Tool', run: function () { D.suggestDay(); $('dbNow').scrollIntoView({ block: 'center' }); } },
       { label: 'Start a focus timer', more: 'concentrate', hint: 'Tool', run: function () { focusOn(null); } },
-      { label: 'New announcement', more: 'post write staff', hint: 'Open', run: go('fh_announcements.html?new=1') },
+      { label: 'New announcement', more: 'post write staff notes', hint: 'Tool', run: function () { D.openAnnNotes(); } },
       { label: remind ? 'Turn off bell reminders' : 'Turn on bell reminders', more: 'notifications alerts class', hint: 'Setting', run: function () { setReminders(!remind); } },
       { label: dark() ? 'Use the light theme' : 'Use the dark theme', more: 'night mode colours', hint: 'Setting', run: flipTheme }
     ].concat(D.moreActions || [], [

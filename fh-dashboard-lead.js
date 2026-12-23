@@ -526,6 +526,7 @@
     ['Find a time', 'When everyone you need is free', openFind, 'meeting availability common free slot', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4'],
     ['Cover', 'Who is off, and who can take their classes', function () { D.openCover(); }, '', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 12-5M16 19h6M19 16v6'],
     ['Run a meeting', 'Agenda, clock, notes and actions', openMeeting, 'dm department minutes agenda', 'M4 5h16M4 10h10M4 15h7M18 13v4l2 2'],
+    ['Announcement notes', 'Jot them down all week, then write them up', function () { D.openAnnNotes(); }, 'staff update post jot', 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4'],
     ['Weekly briefing', 'Draft an update for staff', D.openBriefing, '', 'M4 4h16v12H9l-5 4z'],
     ['Repeating tasks', 'Jobs that come round every week', openRepeats, 'recurring every weekly', 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5'],
     ['Focus timer', 'One job, one clock', function () { D.focusOn(null); }, '', 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M9 2h6'],

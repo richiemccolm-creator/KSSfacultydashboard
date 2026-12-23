@@ -358,11 +358,16 @@
       if (list.length > MAX_ROWS) {
         rows += '<li class="home-sw-more"><button type="button" data-sw-open>+' + (list.length - MAX_ROWS) + ' more</button></li>';
       }
+      /* Pages that set SchoolWorkHome.datesOn show the calendar in each day, as School work does. */
+      var dates = holiday || !window.SchoolWorkHome.datesOn ? [] : window.SchoolWorkHome.datesOn(dayIso);
       var done = list.filter(function (t) { return t.completed; }).length;
       var count = list.length ? (done === list.length ? 'All done' : done + ' of ' + list.length) : '';
       return '<div class="home-sw-day' + (dayIso === todayIso ? ' is-today' : '') + (holiday ? ' is-holiday' : '') + '">' +
         '<div class="home-sw-day-head"><span class="home-sw-day-name">' + DAY_SHORT[n] + ' <span>' + date.getDate() + '</span></span>' +
         (holiday ? '<span class="home-sw-closed">' + esc(holiday) + '</span>' : count ? '<span class="home-sw-count">' + count + '</span>' : '') + '</div>' +
+        (dates.length ? '<ul class="home-sw-dates" aria-label="Calendar dates">' + dates.map(function (d, i) {
+          return '<li class="k-' + esc(d.kind) + (d.mine ? ' is-mine' : '') + '"><button type="button" data-sw-date="' + dayIso + '" data-sw-date-i="' + i + '">' + esc(d.title) + (d.mine ? ' <small>Only you</small>' : '') + '</button></li>';
+        }).join('') + '</ul>' : '') +
         '<ul class="home-sw-list">' + rows + '</ul>' +
         /* Closed days take tasks too, as they do in School work. */
         ('<input type="text" class="home-sw-add" enterkeyhint="done" data-keep="' + dayIso + '" data-date="' + dayIso + '" maxlength="200" placeholder="Add task…" aria-label="Add a task for ' + DAY_SHORT[n] + ' ' + date.getDate() + ' ' + MONTHS_SHORT[date.getMonth()] + '">') +
@@ -496,6 +501,7 @@
 
   window.SchoolWorkHome = {
     render: init,
+    redraw: function () { if (bound) render(); },
     TERMS: TERMS,
     list: function () { return read(K.tasks, []).filter(function (t) { return t && t.type !== 'faculty'; }); },
     /* Adds to the day given, or the next open weekday. Returns the date used, or '' if it did not save. */
