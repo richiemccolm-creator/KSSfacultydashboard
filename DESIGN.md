@@ -201,6 +201,8 @@ Tokens live in `design-tokens.css`: `--font-heading`, `--font-body`, `--font-han
 - **Handwriting** (600, ~1.05–1.1rem): Sticky notes in Edit Lesson only (next lesson and private).
 
 ### Named Rules
+**The Hub Pair (rolling out).** The Faculty Hub page (`hub-type.css`) and the Faculty Head Hub (`fh-type.css`, `fh-dashboard.css`) use Barlow Condensed and Nunito Sans in place of Manrope and Inter. Barlow Condensed (600, 700) is for headings, prominent figures, dates and times, never below 14px. Nunito Sans is for everything that is read. Section headers on both home pages are in capitals with slightly open tracking; greetings, announcement titles and names are not. Tools shown in frames keep Manrope and Inter until they are moved over.
+
 **The Two-Face Rule.** Manrope is for headings, branding, and prominent statistics. Inter is for body, navigation, buttons, forms, tables, and metadata. Do not introduce a third UI family for chrome. Caveat is exempt only for the Edit Lesson sticky-note controls.
 
 **The Two-Line Title Rule.** Page titles stay wide and short. Never trap a heading in a narrow column that stacks into a poster.
