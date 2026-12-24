@@ -14,6 +14,7 @@
 <script src="allowlist-check.js"></script>
 <script src="auth-guard.js"></script>
 <script src="triangulation-service.js"></script>
+<script src="class-visit-link.js"></script>
 <script src="class-visit-service.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -524,13 +525,14 @@ a.sidebar-item:hover{color:var(--white)}
   };
 
   let currentFormType = 'hgios4';
+  let planned = VisitLink.read();
   let editingVisitId = null;
   let savedVisitsCache = [];
 
   function getFormConfig(type) { return FORM_TYPES[type || currentFormType] || FORM_TYPES.hgios4; }
   function getElementCount() { return getFormConfig().elements.length; }
   function getElementLabels() { return getFormConfig().elements.map(e => e.title); }
-  function getDraftKey(type) { return getFormConfig(type).draftKey; }
+  function getDraftKey(type) { return getFormConfig(type).draftKey + (planned ? ':' + planned.key : ''); }
 
   function insertChip(textareaId, word) {
     const ta = document.getElementById(textareaId);
@@ -691,6 +693,7 @@ a.sidebar-item:hover{color:var(--white)}
     const cfg = getFormConfig();
     const count = getElementCount();
     const data = {
+      plannedVisit: planned ? planned.key : undefined,
       formType: currentFormType,
       teacher: document.getElementById('teacher').value,
       class: document.getElementById('class').value,
@@ -775,6 +778,7 @@ a.sidebar-item:hover{color:var(--white)}
   function saveForm() {
     const payload = gatherData();
     payload._savedAt = Date.now();
+    if (planned) payload._visitId = editingVisitId;
     localStorage.setItem(getDraftKey(currentFormType), JSON.stringify(payload));
     const s = document.getElementById('saveStatus');
     s.textContent = 'Draft saved at ' + new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -784,7 +788,7 @@ a.sidebar-item:hover{color:var(--white)}
 
   function loadForm() {
     const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
-    if (legacy) {
+    if (legacy && !planned) {
       try {
         const parsed = JSON.parse(legacy);
         parsed.formType = parsed.formType || 'hgios4';
@@ -811,6 +815,7 @@ a.sidebar-item:hover{color:var(--white)}
       const parsed = JSON.parse(raw);
       parsed._savedAt = parsed._savedAt || Date.now();
       currentFormType = loadedType;
+      if (planned) editingVisitId = parsed._visitId || null;
       populateForm(parsed);
       document.getElementById('saveStatus').textContent = 'Draft restored (' + getFormConfig().label + ')';
     } catch(e) {}
@@ -935,6 +940,10 @@ a.sidebar-item:hover{color:var(--white)}
     const entry = savedVisitsCache.find(v => v.id === id);
     if (!entry) return;
     if (!confirm('Load this saved visit into the form? Unsaved draft changes will be replaced.')) return;
+    if (planned && entry.data.plannedVisit !== planned.key) {
+      planned = null;
+      history.replaceState(null,'',location.pathname + location.search);
+    }
     populateForm(entry.data);
     editingVisitId = entry.id;
     saveForm();
@@ -958,7 +967,7 @@ a.sidebar-item:hover{color:var(--white)}
 
   function restoreCloudDraft() {
     if (!window.ClassVisitService) return Promise.resolve();
-    return ClassVisitService.getMyDraft().then(function(row) {
+    return ClassVisitService.getMyDraft(planned?.key).then(function(row) {
       if (!row || !row.data) return;
       const cloudTs = row.updated_at ? new Date(row.updated_at).getTime() : 0;
       const localTs = getLocalDraftTimestamp();
@@ -1141,6 +1150,11 @@ a.sidebar-item:hover{color:var(--white)}
   document.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(saveForm, 2500); });
   document.getElementById('date').valueAsDate = new Date();
   applyFormType('hgios4', { skipFocusDefault: true });
+  if (planned) {
+    document.getElementById('teacher').value = planned.teacher;
+    document.getElementById('class').value = planned.code;
+    document.getElementById('date').value = planned.date;
+  }
   loadForm();
   updateProgress();
   if (window.__authReady) initClassVisitApp();

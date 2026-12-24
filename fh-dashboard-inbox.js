@@ -241,6 +241,7 @@
     function label(on) { return on ? 'Save for everyone' : ev ? 'Save for me' : 'Add for me'; }
     D.noForm();
     D.openDialog(D.frame(ev ? 'Change this entry' : 'Add to calendar', ev ? (isShared ? 'On everyone’s calendar now.' : 'Only you can see this.') : '',
+      (VisitLink.href(was) ? '<a class="db-btn" href="' + esc(VisitLink.href(was)) + '">Open observation form</a>' : '') +
       '<form class="db-event" id="dbEventForm">' +
       '<label>What<input type="text" name="title" maxlength="160" required autocomplete="off" value="' + esc(was.title) + '"></label>' +
       '<div class="db-event-two"><label>Date<input type="date" name="date" required value="' + esc(String(was.date).slice(0, 10)) + '"></label>' +

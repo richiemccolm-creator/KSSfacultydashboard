@@ -122,6 +122,7 @@
     $('count').textContent = plan.length+' selected · '+covers.length+' requiring cover';
     $('selected').replaceChildren();
     $('notice').textContent = '';
+    $('hubResult').replaceChildren();
     $('manual').hidden = true;
     $('exports').hidden = $('clear').hidden = !plan.length;
     $('cover').hidden = !covers.length;
@@ -133,6 +134,10 @@
       add(info,'p',slotLabel(v));
       add(info,'b',coverLabel(v),v.cover?'needs':'free');
       const actions = add(row,'div','','v-buttons');
+      const form = add(actions,'a','Observation form');
+      form.href = VisitLink.href(calendarEntry(v));
+      form.target = '_blank';
+      form.rel = 'noopener';
       add(actions,'button','Copy email').onclick = () => copy(message(v));
       const link = add(actions,'a','Open email');
       link.href = 'mailto:?subject='+encodeURIComponent(subject(v))+'&body='+encodeURIComponent(message(v));
@@ -187,6 +192,55 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href),60000);
+  }
+  function calendarEntry(v) {
+    return {
+      title: 'P'+v.period+' · Class visit · '+v.teacher.name+' · '+v.code+(v.cover?' · Cover needed':''),
+      category:'meeting', date:v.date,
+      description:v.start+'–'+v.end+' · '+v.teacher.room+' · '+coverLabel(v),
+      visit:{teacher:v.teacher.name, code:v.code, period:v.period}
+    };
+  }
+  // Save the selection in one version-checked update to the personal calendar.
+  async function addVisits(entries, retry = true) {
+    const key = 'academicCalendarEvents';
+    const row = await DataService.getWithVersion(key);
+    if (row.data != null && !Array.isArray(row.data)) throw new Error('Invalid calendar');
+    const list = (row.data || []).slice();
+    let added = 0, clashes = 0;
+    for (const entry of entries) {
+      const existing = list.find(e => e?.date === entry.date && e.visit?.period === entry.visit.period);
+      if (existing) {
+        if (existing.visit.teacher !== entry.visit.teacher || existing.visit.code !== entry.visit.code) clashes++;
+        continue;
+      }
+      list.push(entry);
+      added++;
+    }
+    if (added) {
+      try { await DataService.setIfUnchanged(key,list,row.updatedAt); }
+      catch (err) {
+        if (retry && err.code === 'conflict') return addVisits(entries,false);
+        throw err;
+      }
+    }
+    return {added,clashes,local:row.local};
+  }
+  async function saveVisits() {
+    const button = $('hubCalendar'), status = $('hubResult');
+    const entries = ordered().map(calendarEntry);
+    if (!entries.length || button.disabled) return;
+    button.disabled = true;
+    status.textContent = 'Saving selected visits…';
+    try {
+      const result = await addVisits(entries);
+      status.textContent = result.added+' added · '+(entries.length-result.added-result.clashes)+' already saved'+
+        (result.clashes?' · '+result.clashes+' skipped because another visit occupies the period':'')+
+        (result.local?' · On this device only. ':' · Only you can see these visits. ');
+      add(status,'a','View visits in Head Hub calendar').href = 'fh_calendar.html?visits=1';
+    } catch {
+      status.textContent = 'Could not confirm the calendar update. Check your connection and try again.';
+    } finally { button.disabled = false; }
   }
   function calendar() {
     const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
@@ -245,6 +299,7 @@
     $('freeOnly').onchange = generate;
     $('clear').onclick = () => { selected.clear(); render(); };
     $('suggest').onclick = suggest;
+    $('hubCalendar').onclick = saveVisits;
     $('calendar').onclick = calendar;
     $('copyPlan').onclick = () => copy(ordered().map(line).join('\n'));
     $('cover').onclick = () => copy('Hi,\n\nCould you arrange cover for the following periods so I can carry out class visits?\n\n'+ordered().filter(v => v.cover).map(v => dateLabel(v.date)+' · P'+v.period+' · '+v.start+'–'+v.end+' · '+v.cover).join('\n')+'\n\nThanks,\n'+head.name);

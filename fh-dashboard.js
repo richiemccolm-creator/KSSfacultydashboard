@@ -583,7 +583,7 @@
 
   function readTasks() {
     var S = window.TeacherTasksService;
-    if (!S) return Promise.reject(new Error('Tasks did not load.'));
+    if (!S || !window.supabase || !window.supabase.auth) return Promise.reject(new Error('Tasks did not load.'));
     return window.supabase.auth.getSession().then(function (r) {
       var session = r && r.data && r.data.session;
       if (!session) throw new Error('Sign in again to use your tasks.');
@@ -715,7 +715,8 @@
     var n = daysUntil(iso);
     var at = e.mine || e.id ? shownRows.push(e) - 1 : -1;
     return '<li class="k-' + kindOf(e) + (e.mine ? ' is-mine' : '') + '"><span class="db-ag-date">' + esc(shortDate(parseYmd(iso))) + '</span><span class="db-ag-title">' +
-      (at < 0 ? esc(e.title) : '<button type="button" data-event="' + at + '" data-fk="ev' + at + '" title="Change this entry">' + esc(e.title) + '</button>') + (e.mine ? ' <small>Only you</small>' : '') + '</span>' +
+      (at < 0 ? esc(e.title) : '<button type="button" data-event="' + at + '" data-fk="ev' + at + '" title="Change this entry">' + esc(e.title) + '</button>') + (e.mine ? ' <small>Only you</small>' : '') +
+      (e.visit && VisitLink.href(e) ? ' <a href="' + esc(VisitLink.href(e)) + '">Observation form</a>' : '') + '</span>' +
       '<span class="db-ag-in">' + (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 ? n + ' days' : '') + '</span></li>';
   }
   function renderCalendar() {
@@ -861,7 +862,7 @@
   function loadMine() {
     return window.DataService.getWithVersion('academicCalendarEvents').then(function (row) {
       return (Array.isArray(row.data) ? row.data : []).filter(function (e) { return e && e.title && e.date; })
-        .map(function (e) { return { title: e.title, date: String(e.date).slice(0, 10), category: e.category || 'general', description: e.description || '', source: 'personal', mine: true }; });
+        .map(function (e) { return { title: e.title, date: String(e.date).slice(0, 10), category: e.category || 'general', description: e.description || '', source: 'personal', mine: true, visit: e.visit }; });
     });
   }
   function loadCalendar() {
@@ -880,10 +881,15 @@
     var ds = window.DataService;
     var po = window.PurchaseOrderService;
     function into(key, fn) { return safe(fn).then(function (v) { data[key] = v === undefined ? null : v; }); }
+    // Show the calendar as soon as both sources arrive, independent of
+    // procurement, tracker and notes reads. Keep the final coordinated redraw.
+    var calendarReady = Promise.all([
+      into('events', function () { return ds.getSharedCalendarEvents(); }),
+      into('mine', loadMine)
+    ]).then(function () { if (!lastLoad) renderCalendar(); });
     var jobs = [
       into('announcements', function () { return ds.getAnnouncementsForManage(); }),
-      into('events', function () { return ds.getSharedCalendarEvents(); }),
-      into('mine', loadMine),
+      calendarReady,
       into('meetings', function () { return ds.listDepartmentMeetings(); }),
       into('budgets', function () { return po.getDashboardStats(po.getCurrentAcademicYear()); }),
       into('submitted', function () { return po.listSubmittedForAdmin(); }).then(function () {
@@ -894,7 +900,7 @@
       into('focus', function () { return window.FacultyFocus.get(focusWeek()); }),
       into('approved', function () { return po.listApprovedForAdmin(); }),
       into('planner', function () { return window.DmPlannerService.loadPlanner(); }),
-      into('visits', function () { return window.ClassVisitService.getVisits(po.getCurrentAcademicYear()); }),
+      into('visits', function () { return window.ClassVisitService.getVisits(po.getCurrentAcademicYear(), true); }),
       readTasks().then(takeTasks).catch(function () { data.tasks = null; }),
       window.FHDash.loadNotes()
     ];

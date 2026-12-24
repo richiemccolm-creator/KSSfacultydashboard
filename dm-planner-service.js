@@ -26,7 +26,8 @@
   }
 
   function ensureCanManage() {
-    if (canManage()) return Promise.resolve(true);
+    if (canManage() || window.__authGuardIsFacultyHead) return Promise.resolve(true);
+    if (window.__authReady) return Promise.resolve(false);
     if (typeof window.checkAllowlist !== 'function') return Promise.resolve(false);
     return window.checkAllowlist().then(function (r) {
       if (r && (r.canManageSchool || r.isAdmin || r.isFacultyHead)) {

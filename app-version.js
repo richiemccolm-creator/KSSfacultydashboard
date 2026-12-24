@@ -80,11 +80,13 @@
       var u = new URL(w.location.href);
       if(u.searchParams.get('v') === version) return false;
       u.searchParams.set('v', version);
-      w.location.replace(u.toString());
+      // Entry HTML is served no-store. Replacing the document here restarts
+      // authentication, all data reads and every open iframe on a cold launch.
+      w.history.replaceState(w.history.state, '', u.toString());
       return true;
     }catch(e){}
     return false;
   };
 
-  probeDeployVersion();
+  if (w.top === w.self) probeDeployVersion();
 })(window);

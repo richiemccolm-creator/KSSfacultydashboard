@@ -80,7 +80,8 @@
 
   // Every marked date is a real session. Use IDs, as the two MOD 3s have the same code.
   function drawYear() {
-    window.renderPliQuality(all, jump);
+    if (window.renderPliQuality) window.renderPliQuality(all, jump);
+    else document.getElementById('pliMonths').textContent = 'QA activities unavailable. Open the full calendar below.';
     $('dpYear').hidden = !all.length;
     var jumpMeeting = next || all[all.length - 1];
     if (!jumpMeeting) return;

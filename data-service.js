@@ -1150,7 +1150,9 @@
         return changeMine(function(list) {
           var i = indexOfMine(list, before);
           if (i === -1) throw gone();
-          list[i] = clean(after);
+          var updated = clean(after);
+          if (list[i].visit) updated.visit = list[i].visit;
+          list[i] = updated;
           return list;
         });
       }

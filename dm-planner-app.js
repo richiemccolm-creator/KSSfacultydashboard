@@ -479,7 +479,8 @@
     var jump = next || list[list.length - 1];
     var calendar = document.getElementById('dpCalendar');
     var kept = calendar.scrollLeft;
-    window.renderPliQuality(list, jumpToMeeting);
+    if (window.renderPliQuality) window.renderPliQuality(list, jumpToMeeting);
+    else document.getElementById('pliMonths').textContent = 'QA activities unavailable. Open the full calendar below.';
     document.getElementById('dpYear').hidden = !jump;
     if (!jump) return;
     function part(iso, options) {
@@ -862,20 +863,11 @@
     }
   }
 
-  function bootEmbed() {
-    if (window.DMP_EMBED || document.documentElement.getAttribute('data-fh-embed') === '1') {
-      document.body.classList.add('dmp-embed');
-      document.documentElement.classList.remove('dmp-embed-pending');
-    } else {
-      document.documentElement.classList.remove('dmp-embed-pending');
-    }
-  }
-
   var started = false;
   async function start() {
     if (started) return;
     started = true;
-    bootEmbed();
+    if (window.DMP_EMBED) document.body.classList.add('dmp-embed');
     var service = window.DmPlannerService;
     setSync('Loading meetings…', 'busy');
     try {
@@ -889,7 +881,9 @@
       setSync('Sample schedule only', 'err');
       showBanner('Could not load the saved planner. These are the original sample meetings. Reload to try again. ' + service.formatError(err));
     }
+    document.querySelector('.dmp-shell').hidden = false;
     renderAll();
+    document.getElementById('dmp-loading').hidden = true;
     var n = nextMeeting();
     if (n) { centreMeeting(n.id); showDate(n.id); }
     markInView();
@@ -930,8 +924,8 @@
     if (window.__authReady) { start(); return; }
     window.addEventListener('auth-guard-ready', start, { once: true });
     setTimeout(function () {
-      if (!state.data) start();
-    }, 2500);
+      if (!started) document.getElementById('dmp-loading').firstChild.textContent = 'Still waiting for sign-in. ';
+    }, 8000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', waitAuth);

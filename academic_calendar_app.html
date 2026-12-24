@@ -30,6 +30,7 @@
     } catch (e) {}
   })();
 </script>
+<script src="class-visit-link.js"></script>
 <script src="data-service.js"></script>
 <script src="academic-calendar-defaults.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -266,7 +267,8 @@ var d=new Date();
 return d.getMonth()>=7?d.getFullYear():d.getFullYear()-1;
 }
 let currentYear=getCurrentAcademicYear();
-let searchText='';
+let searchText=new URLSearchParams(location.search).get('visits')==='1'?'Class visit':'';
+if(searchText)document.getElementById('searchInput').value=searchText;
 let filterCategory='';
 let searchDebounce=null;
 const calFinePointer=window.matchMedia&&window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -457,6 +459,8 @@ if(!isMulti){parts.push("<div class=\"event-modal-meta\">"+escapeHtml(formatDate
 else{parts.push("<div class=\"event-modal-meta\">"+escapeHtml(cat)+"</div>");}
 if(desc){parts.push("<div class=\"event-modal-desc\">"+escapeHtml(desc).replace(/\n/g,"<br>")+"</div>");}
 else{parts.push("<p class=\"event-modal-nodesc\">No additional details.</p>");}
+var visitUrl=VisitLink.href(e);
+if(visitUrl)parts.push('<a target="_top" href="'+escapeHtml(visitUrl)+'">Open observation form</a>');
 parts.push("</div>");
 });
 body.innerHTML=parts.join("");
@@ -558,6 +562,14 @@ const div=document.createElement("div");
 div.className="event"+(eventOnOrAfterLocalToday(e.date)?"":" event-past");
 div.dataset.eventIdx=i;
 div.innerHTML='<span>'+escapeHtml(e.title)+' — '+escapeHtml(e.date)+(e.source==="personal"?' <small>(only you)</small>':'')+'</span><span class="badge '+e.category+'">'+escapeHtml(catLabels[e.category]||e.category)+'</span>'+(canEdit?'<div class="event-actions"><button class="btn-edit" type="button" onclick="event.stopPropagation();editEventByIdx('+i+')">Edit</button><button class="btn-del" type="button" onclick="event.stopPropagation();deleteEventByIdx('+i+')">Delete</button></div>':'');
+if(VisitLink.href(e)){
+  var link=document.createElement("a");
+  link.href=VisitLink.href(e);
+  link.target="_top";
+  link.textContent="Observation form";
+  link.onclick=function(ev){ ev.stopPropagation(); };
+  div.querySelector(".event-actions").prepend(link);
+}
 div.addEventListener("click",function(ev){
 if(ev.target.closest&&ev.target.closest(".event-actions"))return;
 openEventDetailModal([e]);

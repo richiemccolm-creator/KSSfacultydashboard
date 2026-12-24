@@ -79,7 +79,7 @@
 <script src="dip-action-plan.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Nunito+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Nunito+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="design-tokens.css">
 <!-- Christmas skin: runs only 1 Dec to 6 Jan. Delete this line to remove it for good. -->
 <script src="festive-skin.js"></script>
@@ -87,7 +87,7 @@
 <link rel="stylesheet" href="staff-postits.css">
 <link rel="stylesheet" href="staff-chat.css">
 <link rel="stylesheet" href="hub-tour.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css">
 <script src="curriculum-units.js"></script>
 <script src="drama-curriculum-manifest.js"></script>
 <script src="drama-curriculum-calendar.js"></script>
@@ -4527,6 +4527,7 @@ var HUB_RAIL_QUERY='(min-width:769px) and (pointer:fine),(min-width:769px) and (
         <div class="report-builder-print-msg">Use the toolkit’s Print Report or Export options.</div>
       </div>
       <div id="embed-dm-planner" class="panel report-builder-embed">
+        <a hidden class="pli-fallback" style="position:absolute;top:4px;right:8px;z-index:2;background:white;color:#173447;padding:12px" href="dm-planner.html" target="_blank" rel="noopener">Open PLI Planner separately</a>
         <iframe data-src="dm-planner.html?embed=1" title="PLI Planner 2026-27"></iframe>
         <div class="report-builder-print-msg">Use Print pack from the planner toolbar, or print a single meeting from its workspace.</div>
       </div>
@@ -7730,6 +7731,18 @@ function showPanel(id,opts){
   const sb=document.querySelector('.sidebar');
   if(sb){sb.classList.remove('active-drama','active-ad','active-photo','active-dip','active-home');sb.classList.add('active-'+subj);}
   updateTopbar(id,subj);
+  if(id==='embed-dm-planner') {
+    var frame=p.querySelector('iframe');
+    if(!frame.getAttribute('src')){
+      var fallback=p.querySelector('.pli-fallback');
+      var delay=setTimeout(function(){ fallback.hidden=false; },8000);
+      frame.addEventListener('load',function(){
+        try {
+          if(frame.contentDocument.getElementById('dmp-loading')) clearTimeout(delay);
+        }catch(e){}
+      },{once:true});
+    }
+  }
   lazyLoadPanelIframes(id);
   if(/^(drama|ad|photo)-(s[1-6]|s56|map)/.test(id)) ensureLiteracyNumeracyInjected();
   if(id.endsWith('retrieval')) initRetrieval(subj);
@@ -7834,12 +7847,11 @@ function scheduleHomeDataRefresh(delayMs){
   if(homeRefreshDataTimer) clearTimeout(homeRefreshDataTimer);
   homeRefreshDataTimer=setTimeout(function(){
     homeTrackerBlobsPromise=null;
-    var loadCalendar=(typeof calLoadEvents==='function')?calLoadEvents():Promise.resolve([]);
-    loadCalendar.catch(function(){ return []; }).then(function(){
-      if(typeof homeUpdateStorageIndicatorFn==='function') homeUpdateStorageIndicatorFn();
-      if(typeof calRender==='function') calRender();
-      if(typeof homeDashboardRender==='function') homeDashboardRender({ showLoading: false });
-    });
+    homeCalLoadPromise=calLoadEvents();
+    if(typeof homeUpdateStorageIndicatorFn==='function') homeUpdateStorageIndicatorFn();
+    // Start the other dashboard reads while the calendar is in flight.
+    homeDashboardRender({ showLoading:false, calendar:homeCalLoadPromise });
+    homeCalLoadPromise.then(function(){ calRender(); }).catch(function(){});
   },typeof delayMs==='number'?delayMs:120);
 }
 function waitForAuthGuardReady(timeoutMs){
@@ -7905,7 +7917,7 @@ function refreshAfterStandaloneResume(force){
     var active=document.querySelector('.panel.active');
     var activeId=active&&active.id?active.id:'home';
     if(activeId==='home'){
-      showPanel('home');
+      // The scheduled refresh also renders Home.
       scheduleHomeDataRefresh(80);
       return;
     }
@@ -7913,9 +7925,6 @@ function refreshAfterStandaloneResume(force){
   },80);
 }
 function forceRefreshApp(){
-  try{
-    if(typeof scheduleHomeDataRefresh==='function') scheduleHomeDataRefresh(0);
-  }catch(e){}
   try{
     var u=new URL(window.location.href);
     u.searchParams.set('r',String(Date.now()));
@@ -13024,7 +13033,7 @@ function homeDashboardRender(opts){
   homeEnsureClockTimer();
   if(showLoading) homeShowSectionLoading();
 
-  var eventsPromise=(calEventsCache&&Array.isArray(calEventsCache)&&calEventsCache.length)
+  var eventsPromise=opts.calendar ? opts.calendar.catch(function(){ return calEventsCache || []; }) : (calEventsCache&&Array.isArray(calEventsCache)&&calEventsCache.length)
     ? Promise.resolve(calEventsCache)
     : homeCalLoadPromise
     ? homeCalLoadPromise.catch(function(){ return []; })

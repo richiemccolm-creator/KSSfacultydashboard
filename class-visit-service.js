@@ -35,34 +35,40 @@
   window.ClassVisitService = {
     schoolYearFromDate: schoolYearFromDate,
 
-    getVisits: function(schoolYear) {
+    getVisits: function(schoolYear, summaryOnly) {
       return new Promise(function(resolve, reject) {
         if (!useSupabase()) { resolve([]); return; }
         getSession().then(function(session) {
           if (!session) { reject(new Error('Not authenticated')); return; }
           var q = window.supabase.from('class_visits')
-            .select('id, school_year, saved_by, data, metadata, created_at, updated_at');
+            .select(summaryOnly ? 'teacher:data->>teacher,date:data->>date,status:metadata->>status,created_at'
+              : 'id, school_year, saved_by, data, metadata, created_at, updated_at');
           if (schoolYear) q = q.eq('school_year', schoolYear);
           q.order('created_at', { ascending: false })
             .then(function(r) {
               if (r.error) { reject(r.error); return; }
-              resolve(r.data || []);
+              var rows = r.data || [];
+              resolve(summaryOnly ? rows.map(function (v) {
+                return {data:{teacher:v.teacher,date:v.date},metadata:{status:v.status},created_at:v.created_at};
+              }) : rows);
             });
         }).catch(reject);
       });
     },
 
     /** Most recent in-progress draft for the signed-in user (cross-device resume). */
-    getMyDraft: function() {
+    getMyDraft: function(visitKey) {
       return new Promise(function(resolve, reject) {
         if (!useSupabase()) { resolve(null); return; }
         getSession().then(function(session) {
           if (!session) { resolve(null); return; }
-          window.supabase.from('class_visits')
+          var query = window.supabase.from('class_visits')
             .select('id, school_year, saved_by, data, metadata, created_at, updated_at')
             .eq('saved_by', session.user.id)
-            .eq('metadata->>status', 'draft')
-            .order('updated_at', { ascending: false })
+            .eq('metadata->>status', 'draft');
+          if (visitKey) query = query.eq('data->>plannedVisit', visitKey);
+          else query = query.is('data->>plannedVisit', null);
+          query.order('updated_at', { ascending: false })
             .limit(1)
             .then(function(r) {
               if (r.error) { reject(r.error); return; }
