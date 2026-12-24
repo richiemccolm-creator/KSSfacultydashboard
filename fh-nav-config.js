@@ -16,11 +16,12 @@ window.FH_NAV = {
     href: 'faculty_head_hub.html',
     paths: ['faculty_head_hub.html']
   },
-  // The seven places in the hub. A section with children shows them as a
+  // A section with children shows them as a
   // second row of tabs while you are inside it.
   primary: [
     { id: 'overview', label: 'Overview', href: 'faculty_head_hub.html', paths: ['faculty_head_hub.html'] },
     { id: 'announcements', label: 'Announcements', href: 'fh_announcements.html', paths: ['fh_announcements.html'] },
+    { id: 'dm-planner', label: 'DM Planner', href: 'fh_dm_planner.html', paths: ['fh_dm_planner.html'], desc: 'Department meetings, moderation, priorities and preparation' },
     { id: 'notes', label: 'Meeting notes', href: 'fh_notes.html', paths: ['fh_notes.html'] },
     { id: 'calendar', label: 'Calendar', href: 'fh_calendar.html', paths: ['fh_calendar.html'] },
     {
@@ -64,7 +65,7 @@ window.FH_NAV = {
       group: 'Improvement & quality',
       items: [
         { id: 'dip', label: 'Improvement Plan 26–27', desc: 'Faculty priorities, actions and department targets.', href: 'faculty-hub.html?panel=dip-main-2627', icon: 'dip' },
-        { id: 'dm-planner', label: 'DM Planner 26–27', desc: 'Department meeting calendar and agenda planning.', href: 'faculty-hub.html?panel=embed-dm-planner', icon: 'gantt' },
+        { id: 'dm-planner', label: 'DM Planner', desc: 'Plan department meetings and moderation across the year.', href: 'fh_dm_planner.html', icon: 'gantt' },
         { id: 'quality-cal', label: 'Quality Calendar', desc: 'Quality assurance activities through the year.', href: 'faculty-hub.html?panel=embed-quality-calendar', icon: 'quality' },
         { id: 'class-visits', label: 'Class Visits', desc: 'Record and review class visit feedback.', href: 'faculty-hub.html?panel=embed-class-visit', icon: 'visits' },
         { id: 'qs-attainment', label: 'QS Attainment', desc: 'SQA attainment snapshots for the improvement plan.', href: 'faculty-hub.html?panel=embed-qs-attainment', icon: 'targets' }

@@ -78,8 +78,8 @@
     return JSON.parse(JSON.stringify(seed));
   }
 
-  function hasMeetings(data) {
-    return !!(data && Array.isArray(data.meetings) && data.meetings.length);
+  function isPlanner(data) {
+    return !!(data && Array.isArray(data.meetings));
   }
 
   window.DmPlannerService = {
@@ -96,7 +96,7 @@
       year = year || schoolYear();
       return new Promise(function (resolve, reject) {
         var finish = function (data) {
-          if (!hasMeetings(data)) resolve(cloneSeed());
+          if (!isPlanner(data)) resolve(cloneSeed());
           else resolve(data);
         };
         if (!useSupabase()) {
@@ -108,7 +108,7 @@
             reject(new Error('Not authenticated'));
             return;
           }
-          window.supabase.from('dm_planner')
+          return window.supabase.from('dm_planner')
             .select('id, school_year, data, updated_at, created_at')
             .eq('school_year', year)
             .maybeSingle()
@@ -118,12 +118,12 @@
                 return;
               }
               if (!r.data || !r.data.data) {
-                finish(loadLocal());
+                finish(null);
                 return;
               }
               var data = r.data.data;
               if (typeof data === 'object') attachCloudMeta(data, r.data);
-              if (!hasMeetings(data)) finish(loadLocal());
+              if (!isPlanner(data)) reject(new Error('Invalid saved meeting list.'));
               else resolve(data);
             });
         }).catch(reject);
@@ -134,9 +134,9 @@
       year = year || schoolYear();
       data = data || {};
       data.lastUpdated = new Date().toISOString();
-      saveLocal(data);
       return new Promise(function (resolve, reject) {
         if (!useSupabase()) {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
           resolve(null);
           return;
         }
@@ -162,10 +162,15 @@
             };
             var q = cloudId
               ? window.supabase.from('dm_planner').update(row).eq('id', cloudId)
-              : window.supabase.from('dm_planner').upsert(row, { onConflict: 'school_year' });
-            q.select('id, school_year, updated_at')
+              : window.supabase.from('dm_planner').insert(row);
+            if (cloudId && data._cloudUpdatedAt) q = q.eq('updated_at', data._cloudUpdatedAt);
+            return q.select('id, school_year, updated_at')
               .maybeSingle()
               .then(function (r) {
+                if ((!r.error && !r.data) || (r.error && r.error.code === '23505')) {
+                  reject(new Error('The saved planner has changed. Copy your unsaved edits before reloading to see the latest meetings.'));
+                  return;
+                }
                 if (r.error) {
                   reject(r.error);
                   return;

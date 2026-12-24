@@ -111,7 +111,7 @@
     var today = todayISO();
     var list = sortedMeetings();
     for (var i = 0; i < list.length; i++) {
-      if (list[i].date >= today && list[i].status !== 'actions-closed') return list[i];
+      if (list[i].date >= today && list[i].status !== 'actions-closed' && list[i].status !== 'held') return list[i];
     }
     return null;
   }
@@ -167,26 +167,44 @@
     el.textContent = msg;
   }
 
+  var saving = false;
+  var dirty = false;
+
   function scheduleSave() {
     if (!state.canManage) return;
-    if (state.saveTimer) clearTimeout(state.saveTimer);
+    dirty = true;
+    clearTimeout(state.saveTimer);
     setSync('Unsaved changes', 'busy');
     state.saveTimer = setTimeout(saveNow, 800);
   }
 
-  function saveNow() {
-    if (!state.canManage || !state.data) return Promise.resolve();
-    if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; }
+  async function saveNow() {
+    if (!state.canManage || !state.data || saving) return;
+    clearTimeout(state.saveTimer);
+    saving = true;
+    dirty = false;
     setSync('Saving…', 'busy');
-    return window.DmPlannerService.savePlanner(state.data).then(function () {
-      setSync('Saved', 'ok');
+    try {
+      await window.DmPlannerService.savePlanner(state.data);
       showBanner('');
-    }).catch(function (err) {
-      var msg = window.DmPlannerService.formatError(err);
+      if (!dirty) setSync(window.DmPlannerService.isCloudEnabled() ? 'Saved' : 'Saved on this device', 'ok');
+    } catch (err) {
+      dirty = true;
+      clearTimeout(state.saveTimer);
       setSync('Save failed', 'err');
-      showBanner(msg);
-    });
+      showBanner(window.DmPlannerService.formatError(err));
+      return;
+    } finally {
+      saving = false;
+    }
+    if (dirty) return saveNow();
   }
+
+  window.addEventListener('beforeunload', function (e) {
+    if (!dirty && !saving) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
 
   function iconBtn(cls, icon, label, extra) {
     return '<button type="button" class="dmp-btn ' + cls + '" ' + (extra || '') + '>' + icon + esc(label) + '</button>';
@@ -202,12 +220,14 @@
       });
       return html + '</select></div>';
     }
+    var count = Object.values(f).filter(function (v) { return v !== 'all'; }).length;
+    document.querySelector('.dmp-options summary').textContent = count ? 'Filters (' + count + ')' : 'Filters';
     var qiOpts = [{ v: 'all', l: 'All QI' }].concat(qi.map(function (q) { return { v: q, l: q }; }));
     document.getElementById('dmp-filters').innerHTML =
       sel('term', 'Term', [{ v: 'all', l: 'All terms' }, { v: 'T1', l: 'Term 1' }, { v: 'T2', l: 'Term 2' }, { v: 'T3', l: 'Term 3' }, { v: 'T4', l: 'Term 4' }]) +
       sel('type', 'Type', [{ v: 'all', l: 'Meetings and moderation' }, { v: 'DM', l: 'Meetings' }, { v: 'MOD', l: 'Moderation' }]) +
       sel('gc', 'Grand Challenge', [{ v: 'all', l: 'All challenges' }].concat(GCS.map(function (g) { return { v: g, l: g }; }))) +
-      sel('qi', 'QI', qiOpts);
+      sel('qi', 'QI', qiOpts) + '<button class="dmp-btn" data-act="reset">Clear filters</button>';
   }
 
   function renderActions() {
@@ -216,31 +236,52 @@
       html += iconBtn('dmp-btn-primary', ICON.plus, 'Add meeting', 'data-act="add"');
       html += iconBtn('', ICON.save, 'Save now', 'data-act="save"');
     }
-    html += iconBtn('', ICON.print, 'Print pack', 'data-act="print"');
+    html += iconBtn('', ICON.print, 'Print schedule', 'data-act="print"');
     var minutesHref = window.DMP_EMBED ? 'faculty-hub.html?panel=embed-department-meetings' : 'department_meetings.html';
     var minutesTarget = window.DMP_EMBED ? ' target="_top"' : '';
-    html += '<a class="dmp-btn" href="' + minutesHref + '"' + minutesTarget + '>Minutes</a>';
+    html += '<a class="dmp-btn" href="' + minutesHref + '"' + minutesTarget + '>Department meetings</a>';
     document.getElementById('dmp-toolbar-actions').innerHTML = html;
   }
 
   function renderLegend() {
+    var choices = sortedMeetings().filter(passesFilters).map(function (m) {
+      return '<option value="' + esc(m.id) + '">' + esc(formatLong(m.date) + ' · ' + m.code + ' · ' + m.title) + '</option>';
+    }).join('');
+    var controls = '<label class="dmp-filter"><select aria-label="Go to meeting" id="dmp-jump"><option value="">Go to meeting…</option>' + choices + '</select></label>';
+    if (!chartView) {
+      controls += '<button class="dmp-btn" data-act="previous" aria-label="Previous meeting">‹</button>' +
+        '<button class="dmp-btn" data-act="forward" aria-label="Following meeting">›</button>' +
+        '<button class="dmp-btn" data-act="prep" aria-pressed="' + showPrep + '">' + (showPrep ? 'Hide preparation' : 'Show preparation') + '</button>';
+    }
     var today = todayISO();
     var jumps = terms().map(function (t) {
       var on = today >= t.start && today <= t.end;
       return '<button type="button" class="dmp-btn dmp-btn-ghost' + (on ? ' is-on' : '') + '" data-act="jump-term" data-term="' + esc(t.id) + '">' + esc(t.label) + '</button>';
     }).join('');
     document.getElementById('dmp-legend').innerHTML =
+      controls + '<button class="dmp-btn" data-act="switch-view">' + (chartView ? 'Meeting timeline' : 'Year chart') + '</button>' +
+      (chartView ?
       '<span class="dmp-legend-item"><span class="dmp-swatch progress"></span>Progress</span>' +
       '<span class="dmp-legend-item"><span class="dmp-swatch wellbeing"></span>Wellbeing</span>' +
       '<span class="dmp-legend-item"><span class="dmp-swatch inclusion"></span>Inclusion</span>' +
-      '<span class="dmp-legend-item"><span class="dmp-swatch mod"></span>Moderation</span>' +
+      '<span class="dmp-legend-item"><span class="dmp-swatch mod"></span>Moderation</span>' : '') +
       '<span class="dmp-term-jumps">' + jumps + '</span>';
   }
 
   function jumpToTerm(termId) {
     var t = terms().filter(function (x) { return x.id === termId; })[0];
     if (!t) return;
+    if (state.filters.term !== 'all' && state.filters.term !== termId) {
+      state.filters.term = termId;
+      renderFilters();
+      renderGantt();
+    }
     var scroller = document.getElementById('dmp-gantt-scroll');
+    if (!chartView) {
+      var first = sortedMeetings().find(function (m) { return m.term === termId && passesFilters(m); });
+      if (first) centreMeeting(first.id);
+      return;
+    }
     var gantt = document.querySelector('.dmp-gantt');
     if (!scroller || !gantt) return;
     var range = ganttRange();
@@ -280,7 +321,80 @@
     return Math.max(0, Math.min(100, (n / total) * 100));
   }
 
+  var chartView = false;
+  var showPrep = false;
+  var rows = [
+    ['agenda', 'Agenda'], ['preparation', 'Preparation'], ['collegialActivity', 'Collegial working'],
+    ['minutes', 'Minutes'],
+    ['notes', 'Working notes'], ['actionsAgreed', 'Actions agreed']
+  ];
+
+  function centreMeeting(id) {
+    var scroll = document.getElementById('dmp-gantt-scroll');
+    var btn = Array.from(scroll.querySelectorAll('[data-meeting]')).find(function (el) {
+      return el.dataset.meeting === id;
+    });
+    if (!btn) return;
+    var label = scroll.querySelector('.dmp-timeline th');
+    var inset = label ? label.offsetWidth : 0;
+    scroll.scrollLeft += btn.getBoundingClientRect().left - scroll.getBoundingClientRect().left
+      - inset - Math.max(0, (scroll.clientWidth - inset - btn.offsetWidth) / 2);
+  }
+
+  function fitCell(cell) {
+    if (!cell || !cell.clientWidth) return;
+    var top = cell.closest('.dmp-gantt-scroll').scrollTop;
+    cell.style.height = 'auto';
+    cell.style.height = cell.scrollHeight + 'px';
+    cell.closest('.dmp-gantt-scroll').scrollTop = top;
+  }
+
+  function fitTimeline() {
+    var cells = document.querySelectorAll('.dmp-timeline textarea');
+    var scroll = document.getElementById('dmp-gantt-scroll');
+    var top = scroll.scrollTop;
+    cells.forEach(function (cell) { cell.style.height = 'auto'; });
+    var heights = Array.from(cells, function (cell) { return cell.scrollHeight; });
+    cells.forEach(function (cell, i) { cell.style.height = heights[i] + 'px'; });
+    scroll.scrollTop = top;
+  }
+
+  function renderTimeline() {
+    var list = sortedMeetings().filter(passesFilters);
+    var next = nextMeeting();
+    var root = document.getElementById('dmp-gantt');
+    if (!list.length) {
+      root.innerHTML = '<p class="dmp-doc-empty">No meetings match these filters. <button class="dmp-btn" data-act="reset">Clear filters</button></p>';
+      return;
+    }
+    var headers = list.map(function (m) {
+      var tag = m === next ? 'Next meeting' : m.status === 'held' ? 'Held' : m.status === 'actions-closed' ? 'Actions closed' : m.term;
+      var selected = m.id === state.selectedId ? ' is-selected' : '';
+      return '<th scope="col" class="' + (m === next ? 'is-next' : '') + selected + '">' +
+        '<button data-meeting="' + esc(m.id) + '"><small>' + esc(pinCode(m)) + ' · ' + esc(tag) +
+        '<span>Details ›</span></small><b>' + esc(formatLong(m.date)) + '</b>' + esc(m.title) + '</button></th>';
+    }).join('');
+    var body = rows.filter(function (row) {
+      return showPrep || !['preparation', 'collegialActivity'].includes(row[0]);
+    }).map(function (row) {
+      return '<tr><th scope="row">' + row[1] + '</th>' + list.map(function (m) {
+        var value = m[row[0]] || '';
+        if (row[0] === 'actionsAgreed' && value === '(Complete after meeting)') value = '';
+        return '<td' + (m === next ? ' class="is-next"' : '') + '><textarea rows="' + (row[0] === 'agenda' ? 6 : 3) + '" data-id="' + esc(m.id) +
+          '" data-inline="' + row[0] + '" aria-label="' + esc(m.code + ' ' + formatLong(m.date) + ' ' + row[1]) +
+          '"' + (state.canManage ? ' placeholder="Add ' + row[1].toLowerCase() + '…"' : ' readonly') +
+          '>' + esc(value) + '</textarea></td>';
+      }).join('') + '</tr>';
+    }).join('');
+    root.innerHTML = '<table class="dmp-timeline" aria-label="Meeting timeline"><thead><tr><th>Meeting</th>' +
+      headers + '</tr></thead><tbody>' + body + '</tbody></table>';
+    fitTimeline();
+  }
+
   function renderGantt() {
+    document.getElementById('dmp-gantt-scroll').classList.toggle('is-timeline', !chartView);
+    renderLegend();
+    if (!chartView) return renderTimeline();
     var range = ganttRange();
     var months = monthColumns(range.start, range.end);
     var monthCols = months.map(function (m) { return m.span + 'fr'; }).join(' ');
@@ -363,7 +477,7 @@
       return;
     }
     el.innerHTML =
-      '<p class="dmp-next-title">' + esc(pinCode(n)) + '</p>' +
+      '<p class="dmp-next-title">Next · ' + esc(pinCode(n)) + '</p>' +
       '<span class="dmp-next-meta">' + esc(formatLong(n.date)) + ' · ' + esc(n.title) + '</span>' +
       '<button type="button" class="dmp-btn" data-meeting="' + esc(n.id) + '">Open</button>';
   }
@@ -441,6 +555,7 @@
           '<option value="held"' + (m.status === 'held' ? ' selected' : '') + '>Held</option>' +
           '<option value="actions-closed"' + (m.status === 'actions-closed' ? ' selected' : '') + '>Actions closed</option>' +
         '</select></div>' +
+        field('dmp-minutes', 'Minutes', m.minutes || '', true) +
         field('dmp-actionsAgreed', 'Actions agreed', m.actionsAgreed || '', true) +
         field('dmp-notes', 'Working notes', m.notes || '', true) +
         '<div class="dmp-doc-actions">' +
@@ -454,10 +569,10 @@
   function renderAll() {
     renderFilters();
     renderActions();
-    renderLegend();
     renderNext();
     renderGantt();
     renderDoc();
+    if (state.selectedId) centreMeeting(state.selectedId);
   }
 
   function applyField(m, key, value) {
@@ -467,6 +582,7 @@
     }
     if (key === 'date') {
       m.date = value;
+      m.dateLabel = formatLong(value);
       var inferred = termForDate(value);
       if (inferred) m.term = inferred;
       return;
@@ -513,10 +629,13 @@
     if (!src) return;
     var copy = JSON.parse(JSON.stringify(src));
     copy.id = 'm-' + Date.now();
+    copy.minutes = copy.notes = copy.actionsAgreed = copy.trackingEntered = copy.targetDate = '';
+    copy.status = 'upcoming';
     copy.code = (src.code || 'DM') + ' copy';
     copy.title = (src.title || 'Meeting') + ' (copy)';
     var d = parseISO(src.date);
     if (d) { d.setDate(d.getDate() + 7); copy.date = toISO(d); copy.term = termForDate(copy.date) || src.term; }
+    copy.dateLabel = formatLong(copy.date);
     state.data.meetings.push(copy);
     state.selectedId = copy.id;
     renderAll();
@@ -554,6 +673,7 @@
         block('Preparation', m.preparation) +
         block('Intended outcomes', m.intendedOutcomes) +
         block('Tracking entered', m.trackingEntered) +
+        block('Minutes', m.minutes) +
         block('Actions agreed', m.actionsAgreed) +
         block('Working notes', m.notes);
     }
@@ -564,9 +684,25 @@
     var act = e.target.closest('[data-act]');
     if (act) {
       var a = act.getAttribute('data-act');
-      if (a === 'add') addMeeting();
+      if (a === 'previous' || a === 'forward') {
+        var scroll = document.getElementById('dmp-gantt-scroll');
+        var column = scroll.querySelector('th[scope="col"]');
+        if (column) scroll.scrollBy({ left: column.offsetWidth * (a === 'previous' ? -1 : 1), behavior: 'smooth' });
+      } else if (a === 'prep') {
+        showPrep = !showPrep;
+        renderGantt();
+      } else if (a === 'reset') {
+        Object.keys(state.filters).forEach(function (key) { state.filters[key] = 'all'; });
+        renderAll();
+      } else if (a === 'switch-view') {
+        chartView = !chartView;
+        renderAll();
+        var next = nextMeeting();
+        if (!state.selectedId && next) centreMeeting(next.id);
+      }
+      else if (a === 'add') addMeeting();
       else if (a === 'save') saveNow();
-      else if (a === 'print') printMeeting(findMeeting(state.selectedId));
+      else if (a === 'print') printMeeting(null);
       else if (a === 'print-one') printMeeting(findMeeting(state.selectedId));
       else if (a === 'duplicate') duplicateMeeting();
       else if (a === 'delete') deleteMeeting();
@@ -577,15 +713,27 @@
     var bar = e.target.closest('[data-meeting]');
     if (bar) {
       state.selectedId = bar.getAttribute('data-meeting');
+      if (!passesFilters(findMeeting(state.selectedId))) {
+        Object.keys(state.filters).forEach(function (key) { state.filters[key] = 'all'; });
+      }
       renderAll();
     }
   }
 
   function onChange(e) {
+    if (e.target.id === 'dmp-jump') {
+      if (e.target.value) centreMeeting(e.target.value);
+      e.target.value = '';
+      return;
+    }
     var filter = e.target.getAttribute('data-filter');
     if (filter) {
       state.filters[filter] = e.target.value;
+      renderFilters();
+      state.selectedId = null;
+      renderDoc();
       renderGantt();
+      document.getElementById('dmp-gantt-scroll').scrollTo(0, 0);
       return;
     }
     if (!state.canManage) return;
@@ -607,7 +755,20 @@
     }
     var fieldName = e.target.getAttribute('data-field');
     if (!fieldName) return;
+    if (fieldName === 'date' && !e.target.value) {
+      if (e.type === 'change') e.target.value = m.date;
+      return;
+    }
     applyField(m, fieldName, e.target.value);
+    if (!chartView && rows.some(function (row) { return row[0] === fieldName; })) {
+      document.querySelectorAll('[data-inline]').forEach(function (cell) {
+        if (cell.dataset.id === m.id && cell.dataset.inline === fieldName) { cell.value = m[fieldName]; fitCell(cell); }
+      });
+    }
+    if (fieldName === 'status' || fieldName === 'qiRefs') {
+      renderGantt();
+      renderNext();
+    }
     if (fieldName === 'date' || fieldName === 'type' || fieldName === 'code' || fieldName === 'title' || fieldName === 'term') {
       renderGantt();
       renderNext();
@@ -637,40 +798,50 @@
     }
   }
 
-  function start() {
+  var started = false;
+  async function start() {
+    if (started) return;
+    started = true;
     bootEmbed();
-    state.canManage = !!(window.DmPlannerService && window.DmPlannerService.canManage());
-    if (window.DmPlannerService && window.DmPlannerService.ensureCanManage) {
-      window.DmPlannerService.ensureCanManage().then(function (ok) {
-        if (ok !== state.canManage) {
-          state.canManage = !!ok;
-          renderAll();
-        }
-      });
+    var service = window.DmPlannerService;
+    setSync('Loading meetings…', 'busy');
+    try {
+      var result = await Promise.all([service.loadPlanner(), service.ensureCanManage()]);
+      state.data = result[0];
+      state.canManage = !!result[1];
+      setSync(state.canManage ? 'Autosave on' : 'View only', 'ok');
+    } catch (err) {
+      state.canManage = false;
+      state.data = service.cloneSeed();
+      setSync('Sample schedule only', 'err');
+      showBanner('Could not load the saved planner. These are the original sample meetings. Reload to try again. ' + service.formatError(err));
     }
-    window.DmPlannerService.loadPlanner().then(function (data) {
-      state.data = data;
-      setSync(state.canManage ? 'Ready to edit' : 'View only', 'ok');
-      renderAll();
-      var n = nextMeeting();
-      if (n) {
-        var scroller = document.getElementById('dmp-gantt-scroll');
-        var btn = document.querySelector('[data-meeting="' + n.id + '"]');
-        if (scroller && btn) {
-          try { btn.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
-        }
-      }
-    }).catch(function (err) {
-      state.data = window.DmPlannerService.cloneSeed();
-      setSync('Offline seed', 'err');
-      showBanner(window.DmPlannerService.formatError(err));
-      renderAll();
-    });
+    renderAll();
+    var n = nextMeeting();
+    if (n) centreMeeting(n.id);
+    // The font can arrive after the boxes are measured, which cut off the last line.
+    if (document.fonts) document.fonts.ready.then(fitTimeline);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        fitTimeline();
+      }).observe(document.getElementById('dmp-gantt-scroll'));
+    }
   }
 
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
   document.addEventListener('input', function (e) {
+    var cell = e.target;
+    if (cell.dataset.inline && state.canManage) {
+      var meeting = findMeeting(cell.dataset.id);
+      if (!meeting) return;
+      fitCell(cell);
+      meeting[cell.dataset.inline] = cell.value;
+      var detail = document.getElementById('dmp-' + cell.dataset.inline);
+      if (detail && meeting.id === state.selectedId) detail.value = cell.value;
+      scheduleSave();
+      return;
+    }
     if (e.target && e.target.getAttribute('data-field') && e.target.tagName !== 'SELECT') onChange(e);
   });
   document.addEventListener('keydown', onKey);

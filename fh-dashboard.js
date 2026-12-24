@@ -383,8 +383,8 @@
 
     var m = nextMeeting();
     html += m
-      ? tile('faculty-hub.html?panel=embed-dm-planner', countdown(m.date), esc(m.code || 'Meeting') + ', ' + esc(shortDate(parseYmd(m.date))), m.title)
-      : tile('faculty-hub.html?panel=embed-dm-planner', word(data.planner === undefined ? '…' : data.planner === null ? '?' : 'None'), 'Next faculty meeting', data.planner === null ? 'The DM Planner did not load' : 'Nothing planned');
+      ? tile(href('fh_dm_planner.html'), countdown(m.date), esc(m.code || 'Meeting') + ', ' + esc(shortDate(parseYmd(m.date))), m.title)
+      : tile(href('fh_dm_planner.html'), word(data.planner === undefined ? '…' : data.planner === null ? '?' : 'None'), 'Next faculty meeting', data.planner === null ? 'The DM Planner did not load' : 'Nothing planned');
 
     if (data.tasks) {
       var today = ymd(new Date());
@@ -653,7 +653,7 @@
   function nextMeeting() {
     var today = ymd(new Date());
     return ((data.planner && data.planner.meetings) || []).filter(function (m) {
-      return String(m.date || '') >= today;
+      return String(m.date || '') >= today && m.status !== 'held' && m.status !== 'actions-closed';
     }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })[0] || null;
   }
   function renderMeeting() {
