@@ -27,6 +27,7 @@
     tasks: 'M4 6l1.5 1.5L8 4M4 12l1.5 1.5L8 10M4 18l1.5 1.5L8 16M12 6h8m-8 6h8m-8 6h8',
     add: 'M12 5v14M5 12h14',
     notes: 'M14 4H4v16h16V10M9 15l1-4 9-9 3 3-9 9-4 1z',
+    sticky: 'M4 4h16v10l-6 6H4zM20 14h-6v6',
     event: 'M3 5h18v15H3zM8 3v4m8-4v4M3 10h18m-9 2v6m-3-3h6',
     screen: 'M2 4h20v13H2zM8 21h8m-4-4v4',
     briefing: 'M4 3h12v16a2 2 0 0 0 4 0V7h-4M4 3v16q0 2 2 2h12M8 8h4m-4 4h4m-4 4h2',
@@ -75,7 +76,7 @@
   }
   if (!D.openPlan || !FT || !Week) return;
   function ptLink(iso) { return esc(window.fhNavHref('fh_notes.html') + '#pt-' + iso); }
-  D.desk = { drawDay: drawDay, tileIcons: tileIcons, boardReady: boardReady, positionMobile: positionMobile, suggestToday: suggestToday, refreshInbox: refreshInbox, ptLink: ptLink };
+  D.desk = { reveal: reveal, drawDay: drawDay, tileIcons: tileIcons, boardReady: boardReady, positionMobile: positionMobile, suggestToday: suggestToday, refreshInbox: refreshInbox, ptLink: ptLink };
   document.body.classList.add('desk');
   var views = add(top, 'nav', 'ds-toggle ds-views',
     segment('data-area="today"', 'Today', true, 'today') +
@@ -113,7 +114,7 @@
   var trend = add(aheadBox, 'section', 'ds-trend', '');
   weekBox.setAttribute('aria-label', 'My week planner');
   trend.setAttribute('aria-label', 'Calendar workload');
-  todayBox.append($('dbNow'), $('dbTiles'), dash.querySelector('.db-row-top'), dash.querySelector('.db-row-work'));
+  todayBox.append($('dbNow'), $('dbTiles'), dash.querySelector('.db-row-top'), dash.querySelector('.db-row-work'), dash.querySelector('.db-row-sticky'));
   aheadBox.append(dash.querySelector('.db-ahead'), dash.querySelector('.db-row-plan'), dash.querySelector('.db-row-2'));
   add(aheadBox, 'div', 'db-card ds-empty', '<p>Your Look ahead panels are hidden.</p>' + button('data-desk="panels"', 'Choose panels', 'grid'));
   dash.appendChild(shortCuts);
@@ -222,7 +223,7 @@
   }
   function jump() {
     var sections = [
-      ['.db-tasks', 'My tasks', 'tasks'], ['.home-sw', 'School work', 'week'],
+      ['.db-tasks', 'My tasks', 'tasks'], ['.home-sw', 'School work', 'week'], ['.db-stickies', 'Sticky notes', 'sticky'],
       ['.db-tray', 'Inbox', 'inbox'], ['.db-board', 'Timetable', 'clock'],
       ['.db-cal', 'Calendar', 'event'], ['[data-panel="meeting"]', 'Next meeting', 'people'],
       ['[data-panel="announcements"]', 'Announcements', 'notes'], ['[data-panel="quality"]', 'Quality focus', 'flag'],

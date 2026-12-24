@@ -499,7 +499,7 @@
 
   /* ---- Choose panels, remembered in this browser ---- */
 
-  var PANELS = [['ahead', 'The next 12 weeks'], ['work', 'School work'], ['tasks', 'My tasks'], ['calendar', 'Calendar'], ['meeting', 'Next meeting'], ['announcements', 'Announcements'], ['quality', 'Quality focus'], ['budgets', 'Budgets']];
+  var PANELS = [['ahead', 'The next 12 weeks'], ['work', 'School work'], ['tasks', 'My tasks'], ['sticky', 'Sticky notes'], ['calendar', 'Calendar'], ['meeting', 'Next meeting'], ['announcements', 'Announcements'], ['quality', 'Quality focus'], ['budgets', 'Budgets']];
   function hiddenPanels() { try { return JSON.parse(D.kept('fh-hidden-panels')) || []; } catch (e) { return []; } }
   function applyPanels() {
     var off = hiddenPanels();

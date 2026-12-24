@@ -1,6 +1,11 @@
 /**
  * Private sticky notes — personal reminders for the signed-in staff member.
  * Stored as stickyNotesV1 in pupil_data (synced via DataService).
+ *
+ * Shown on the Faculty Hub home page and the Head Hub dashboard, and all notes
+ * share one saved document. Every change therefore reads the saved copy first,
+ * changes only its own note and saves if nothing else got there before it, so
+ * a page left open can never put old notes back over newer ones.
  */
 (function() {
   var DATA_KEY = 'stickyNotesV1';
@@ -54,6 +59,38 @@
     return state.notes.findIndex(function(n) { return n.id === id; });
   }
 
+  // One at a time, in the order they were asked for.
+  var queue = Promise.resolve();
+  function inTurn(job) {
+    var run = queue.then(job);
+    queue = run.catch(function() {});
+    return run;
+  }
+
+  // A failed read rejects. It must never look like "no notes".
+  function read() {
+    return window.DataService.getWithVersion(DATA_KEY).then(function(row) {
+      ensureState(row.data);
+      return row.updatedAt;
+    });
+  }
+
+  // fn changes state.notes and returns a result, or undefined when there is nothing to save.
+  function change(fn) {
+    function attempt(left) {
+      return read().then(function(version) {
+        var result = fn();
+        if (result === undefined) return null;
+        return window.DataService.setIfUnchanged(DATA_KEY, { notes: state.notes }, version)
+          .then(function() { return result; });
+      }).catch(function(err) {
+        if (err && err.code === 'conflict' && left > 0) return attempt(left - 1);
+        throw err;
+      });
+    }
+    return inTurn(function() { return attempt(4); });
+  }
+
   window.StickyNotesService = {
     DATA_KEY: DATA_KEY,
     COLORS: COLORS.slice(),
@@ -62,18 +99,7 @@
 
     load: function() {
       var self = this;
-      return (window.DataService && DataService.get
-        ? DataService.get(DATA_KEY)
-        : Promise.resolve(null)
-      ).then(function(raw) {
-        ensureState(raw);
-        return self.getState();
-      });
-    },
-
-    save: function() {
-      var payload = { notes: state.notes };
-      return window.DataService ? DataService.set(DATA_KEY, payload) : Promise.resolve();
+      return inTurn(read).then(function() { return self.getState(); });
     },
 
     getState: function() {
@@ -84,33 +110,41 @@
       return sortNotes(state.notes);
     },
 
+    /** Pass a whole note (with its id) to put back one that was deleted. */
     addNote: function(partial) {
       partial = partial || {};
-      if (state.notes.length >= MAX_NOTES) {
-        return Promise.reject(new Error('Note limit reached (' + MAX_NOTES + ')'));
-      }
-      var maxSort = state.notes.reduce(function(m, n) {
-        return Math.max(m, n.sort || 0);
-      }, -1);
-      var note = normalizeNote({
-        text: partial.text || '',
-        color: partial.color || COLORS[Math.floor(Math.random() * COLORS.length)],
-        pinned: !!partial.pinned,
-        sort: maxSort + 1
+      var id = partial.id || rid();
+      var color = partial.color || COLORS[Math.floor(Math.random() * COLORS.length)];
+      return change(function() {
+        if (findIndex(id) >= 0) return undefined;
+        if (state.notes.length >= MAX_NOTES) throw new Error('Note limit reached (' + MAX_NOTES + ')');
+        var maxSort = state.notes.reduce(function(m, n) { return Math.max(m, n.sort || 0); }, -1);
+        var note = normalizeNote({
+          id: id,
+          text: partial.text || '',
+          color: color,
+          pinned: !!partial.pinned,
+          sort: typeof partial.sort === 'number' ? partial.sort : maxSort + 1,
+          createdAt: partial.createdAt
+        });
+        state.notes.push(note);
+        return note;
       });
-      state.notes.push(note);
-      return this.save().then(function() { return note; });
     },
 
     updateNote: function(id, updates) {
-      var idx = findIndex(id);
-      if (idx < 0) return Promise.resolve(null);
-      var cur = state.notes[idx];
-      var merged = Object.assign({}, cur, updates || {}, {
-        updatedAt: new Date().toISOString()
+      updates = updates || {};
+      return change(function() {
+        var idx = findIndex(id);
+        if (idx < 0) return undefined;
+        var cur = state.notes[idx];
+        var next = normalizeNote(Object.assign({}, cur, updates), idx);
+        // Leaving a note without changing it saves nothing.
+        if (next.text === cur.text && next.color === cur.color && next.pinned === cur.pinned) return undefined;
+        next.updatedAt = new Date().toISOString();
+        state.notes[idx] = next;
+        return next;
       });
-      state.notes[idx] = normalizeNote(merged, idx);
-      return this.save().then(function() { return state.notes[idx]; });
     },
 
     setText: function(id, text) {
@@ -123,14 +157,22 @@
     },
 
     togglePin: function(id) {
-      var idx = findIndex(id);
-      if (idx < 0) return Promise.resolve(null);
-      return this.updateNote(id, { pinned: !state.notes[idx].pinned });
+      return change(function() {
+        var idx = findIndex(id);
+        if (idx < 0) return undefined;
+        var note = state.notes[idx] = Object.assign({}, state.notes[idx], {
+          pinned: !state.notes[idx].pinned,
+          updatedAt: new Date().toISOString()
+        });
+        return note;
+      });
     },
 
     deleteNote: function(id) {
-      state.notes = state.notes.filter(function(n) { return n.id !== id; });
-      return this.save();
+      return change(function() {
+        var idx = findIndex(id);
+        return idx < 0 ? undefined : state.notes.splice(idx, 1)[0];
+      });
     }
   };
 })();
