@@ -67,6 +67,7 @@ window.FH_NAV = {
         { id: 'dip', label: 'Improvement Plan 26–27', desc: 'Faculty priorities, actions and department targets.', href: 'faculty-hub.html?panel=dip-main-2627', icon: 'dip' },
         { id: 'dm-planner', label: 'PLI Planner', desc: 'Plan PLIs and moderation across the year.', href: 'fh_dm_planner.html', icon: 'gantt' },
         { id: 'quality-cal', label: 'Quality Assurance Calendar', desc: 'Quality assurance activities through the year.', href: 'faculty-hub.html?panel=embed-quality-calendar', icon: 'quality' },
+        { id: 'observations', label: 'Plan class visits', desc: 'Find classroom observations by year group and availability.', href: 'fh_observations.html', icon: 'visits' },
         { id: 'class-visits', label: 'Class Visits', desc: 'Record and review class visit feedback.', href: 'faculty-hub.html?panel=embed-class-visit', icon: 'visits' },
         { id: 'qs-attainment', label: 'QS Attainment', desc: 'SQA attainment snapshots for the improvement plan.', href: 'faculty-hub.html?panel=embed-qs-attainment', icon: 'targets' }
       ]

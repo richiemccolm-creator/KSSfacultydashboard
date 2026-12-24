@@ -19,6 +19,7 @@
   var DELETED = ' deleted'; // a title is trimmed, so it can never start with a space
 
   var notes = {};      // id: note. Extra fields: dirty, isNew, seq, busy, tried
+  var editor;
   var openId = '';
   var loaded = false;
   var problem = '';
@@ -301,7 +302,7 @@
       notes[openId].prefilled = true;
       fill();
     }
-    $('mnBody').focus();
+    editor.focus();
   }
   function lastTime(n) {
     var t = n.title.trim().toLowerCase();
@@ -330,7 +331,15 @@
       '<div class="mn-top"><input type="text" id="mnName" maxlength="200" placeholder="Meeting title" aria-label="Meeting title" autocomplete="off"' + gone + '><input type="date" id="mnDate" aria-label="Meeting date"' + gone + '></div>' +
       '<div class="mn-sub"><button type="button" class="db-btn db-btn-sm" data-mark="- "' + gone + '>Bullet</button><button type="button" class="db-btn db-btn-sm" data-mark="Action: "' + gone + '>Action</button><span id="mnUsual" class="db-chips"></span>' +
       '<span class="mn-gap"><button type="button" class="db-btn db-btn-sm" data-pick="task"' + gone + '>Add to my tasks</button><button type="button" class="db-btn db-btn-sm db-btn-primary" data-pick="announcement"' + gone + '>Make announcements</button></span></div>' +
-      '<textarea class="mn-body" id="mnBody" maxlength="100000" placeholder="Write your notes here. They save as you go." aria-label="Notes"' + (gone ? ' readonly' : '') + '></textarea>';
+      '<div id="mnTools" role="group" aria-label="Text formatting"></div><div class="mn-body" id="mnBody"></div>';
+    var id = openId;
+    editor = window.createMeetingEditor($('mnBody'), $('mnTools'), function (text, updateStyle) {
+      var note = notes[id];
+      if (id !== openId || !note || note.deletedAt) return;
+      note.body = text;
+      note.used = updateStyle(note.used);
+      changed(note);
+    }, toast);
     fill();
     status();
   }
@@ -339,7 +348,7 @@
     if (!n || !$('mnName')) return;
     $('mnName').value = n.title;
     $('mnDate').value = n.date;
-    if ($('mnBody').value !== n.body) $('mnBody').value = n.body;
+    editor.load(n);
     renderSub();
   }
   function status() {
@@ -353,40 +362,13 @@
     el.classList.toggle('is-bad', !!bad);
   }
 
-  /* Typing goes through insertText so the device's own undo still works. */
-  function type(box, text) { if (!document.execCommand('insertText', false, text)) { box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end'); box.dispatchEvent(new Event('input', { bubbles: true })); } }
-  function lineStart(box) { return box.value.lastIndexOf('\n', box.selectionStart - 1) + 1; }
-  function mark(text) {
-    var box = $('mnBody');
-    box.focus();
-    var at = box.selectionStart;
-    var start = lineStart(box);
-    var had = /^(?:- |Action: )/.exec(box.value.slice(start));
-    box.setSelectionRange(start, start + (had ? had[0].length : 0));
-    if (had && had[0] === text) document.execCommand('delete');
-    else type(box, text);
-    var end = Math.max(start, at + (had && had[0] === text ? -text.length : text.length - (had ? had[0].length : 0)));
-    box.setSelectionRange(end, end);
-  }
-  function bodyKey(e) {
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
-    var box = e.target;
-    var start = lineStart(box);
-    var m = /^(\s*[-•*] )(.*)$/.exec(box.value.slice(start, box.selectionStart));
-    if (!m) return;
-    e.preventDefault();
-    // Enter on an empty bullet ends the list.
-    if (!m[2].trim()) { box.setSelectionRange(start, box.selectionStart); document.execCommand('delete'); }
-    else type(box, '\n' + m[1]);
-  }
-
   /* ---- Turning lines into announcements or tasks ---- */
 
   function clean(line) { return line.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').replace(/^\s*action\s*:\s*/i, '').trim(); }
   function pick(as) {
     var n = notes[openId];
-    var box = $('mnBody');
-    var a = box.selectionStart, b = box.selectionEnd, at = 0;
+    var range = editor.selection();
+    var a = range.index, b = a + range.length, at = 0;
     var lines = n.body.split('\n').map(function (raw) {
       var from = at;
       at += raw.length + 1;
@@ -500,13 +482,11 @@
     if (!n || n.deletedAt) return;
     if (e.target.id === 'mnName') { n.title = e.target.value; renderSub(); }
     else if (e.target.id === 'mnDate') { if (!e.target.value) return; n.date = e.target.value; renderSub(); }
-    else if (e.target.id === 'mnBody') n.body = e.target.value;
     else return;
     changed(n);
   });
   edit.addEventListener('keydown', function (e) {
-    if (e.target.id === 'mnBody') bodyKey(e);
-    else if (e.target.id === 'mnName' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('mnBody').focus(); }
+    if (e.target.id === 'mnName' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.focus(); }
   });
   // Buttons keep the text selection, and the keyboard up on an iPad.
   edit.addEventListener('mousedown', function (e) { if (e.target.closest('[data-mark],[data-pick]')) e.preventDefault(); });
@@ -514,14 +494,22 @@
     var b = e.target.closest('button');
     var n = notes[openId];
     if (!b || !n) return;
-    if (b.hasAttribute('data-mark')) mark(b.getAttribute('data-mark'));
+    if (b.hasAttribute('data-mark')) editor.mark(b.getAttribute('data-mark'));
     else if (b.hasAttribute('data-pick')) pick(b.getAttribute('data-pick'));
     else if (b.hasAttribute('data-open')) open(b.getAttribute('data-open'));
     else if (b.hasAttribute('data-back')) open('');
-    else if (b.hasAttribute('data-title')) { n.title = b.getAttribute('data-title'); changed(n); fill(); $('mnBody').focus(); }
+    else if (b.hasAttribute('data-title')) { n.title = b.getAttribute('data-title'); changed(n); fill(); editor.focus(); }
     else if (b.hasAttribute('data-delete')) { if (n.isNew && blank(n)) open(''); else setDeleted(openId, true); }
     else if (b.hasAttribute('data-copy')) {
-      navigator.clipboard.writeText((n.title || 'Untitled') + '\n' + parseYmd(n.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '\n\n' + n.body)
+      var title = n.title || 'Untitled';
+      var date = parseYmd(n.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      var plain = title + '\n' + date + '\n\n' + n.body;
+      var rich = '<h1>' + esc(title) + '</h1><p>' + esc(date) + '</p>' + editor.html();
+      var copy = window.ClipboardItem && navigator.clipboard.write ? navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([plain], {type:'text/plain'}),
+        'text/html': new Blob([rich], {type:'text/html'})
+      })]) : navigator.clipboard.writeText(plain);
+      copy
         .then(function () { toast('Note copied.'); }, function () { toast('Your browser blocked copying. Select the text instead.'); });
     }
   });
