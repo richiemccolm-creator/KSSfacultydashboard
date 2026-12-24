@@ -22,8 +22,33 @@
   /* ---- Dialogs: one shared frame. Escape, the cross and a click outside all close it. ---- */
 
   var dialog = $('dbDialog');
+  var palette = $('dbPalette');
   var toastBox = $('dbToast');
   var onClick = null;
+
+  // Safari can pan the page and leave 100dvh unchanged when the keyboard
+  // appears. Follow the visible area, without interfering with pinch zoom.
+  var viewport = window.visualViewport;
+  var inputDialogs = document.querySelectorAll('#dbDialog, #dbPalette, #dbMeeting');
+  function fitDialogs() {
+    var typing = viewport.scale === 1 && viewport.height < window.innerHeight - 80;
+    inputDialogs.forEach(function (box) {
+      box.toggleAttribute('data-keyboard', typing);
+      if (typing) {
+        box.style.setProperty('--db-vtop', Math.round(viewport.offsetTop) + 'px');
+        box.style.setProperty('--db-vh', Math.floor(viewport.height) + 'px');
+      } else {
+        box.style.removeProperty('--db-vtop');
+        box.style.removeProperty('--db-vh');
+      }
+    });
+  }
+  if (viewport) {
+    viewport.addEventListener('resize', fitDialogs);
+    viewport.addEventListener('scroll', fitDialogs);
+    fitDialogs();
+  }
+
   function frame(title, sub, body, foot) {
     return '<div class="db-dlg-head"><div><h2 id="dbDialogTitle">' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' +
       '<button type="button" class="db-btn db-btn-icon" data-close data-fk="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
@@ -38,7 +63,7 @@
     if (carry) dialog.appendChild(toastBox);
     if (!dialog.open) dialog.showModal();
   }
-  [dialog, $('dbPalette'), $('dbFocus')].forEach(function (d) {
+  [dialog, palette, $('dbFocus')].forEach(function (d) {
     d.addEventListener('click', function (e) {
       if (e.target === d || e.target.closest('[data-close]')) d.close();
     });
@@ -419,7 +444,6 @@
 
   /* ---- Search, or add anything ---- */
 
-  var palette = $('dbPalette');
   var results = [];
   var at = 0;
 

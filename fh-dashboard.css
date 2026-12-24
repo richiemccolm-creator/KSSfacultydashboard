@@ -426,8 +426,12 @@ button.db-day{cursor:pointer}
 .db-dialog .db-dlg-head h2{font-size:1.5rem;font-weight:600;letter-spacing:0}
 .db-dlg-head p{margin-top:2px;color:var(--ink-2)}
 .db-dlg-head .db-btn,.db-dlg-foot .db-btn:not(.db-btn-primary){background:var(--well)}
-.db-dlg-body .db-seg{width:max-content}
-.db-dlg-body{flex:1;min-height:0;padding:2px 20px 16px;overflow-y:auto}
+.db-dlg-body .db-seg{width:max-content;max-width:100%;flex:none}
+/* With an auto-height dialog, Safari sizes flex:1 from zero and leaves
+   only the padding visible. Measure the content before allowing it to shrink. */
+.db-dialog > :is(.db-dlg-head,.db-dlg-foot,.db-palette-foot){flex:none}
+.db-dlg-body,.db-palette ul{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
+.db-dlg-body{padding:2px 20px 16px}
 .db-dlg-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;padding:12px 16px 14px 20px;border-top:1px solid var(--line)}
 .db-dlg-count{margin-right:auto;color:var(--ink-2)}
 .db-dialog .db-dlg-empty{padding:34px 0;text-align:center}
@@ -451,7 +455,8 @@ button.db-day{cursor:pointer}
 .db-alert{color:var(--red);font-weight:600}
 .db-week td{height:34px}
 .db-week td.is-none{background:var(--hatch)}
-.db-brief{display:block;width:100%;margin-top:10px;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--raise);color:var(--ink);font:inherit;font-size:.875rem;line-height:1.5;resize:vertical}
+.db-dlg-body:has(> .db-brief){display:flex;flex-direction:column}
+.db-brief{display:block;flex:1 1 auto;min-height:7rem;width:100%;margin-top:10px;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--raise);color:var(--ink);font:inherit;font-size:.875rem;line-height:1.5;resize:vertical}
 
 /* Announcement notes, and the announcements written from them */
 .db-jot{padding-top:3px;display:flex;align-items:flex-end;gap:8px}
@@ -483,16 +488,30 @@ button.db-day{cursor:pointer}
 :is(.db-ann-opts,.db-ann-when) :is(input,select){min-height:30px;padding:0 8px;border:1px solid var(--edge);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
 .db-ann-when{margin-right:auto;flex-wrap:wrap}
 
-.db-palette{width:min(600px,calc(100vw - 24px));margin-top:12vh}
+.db-palette{width:min(600px,calc(100vw - 24px));margin-top:12dvh;max-height:min(760px,calc(88dvh - 16px))}
 .db-palette input{flex:none;min-height:54px;padding:0 20px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);font-size:1.0625rem}
 .db-dialog.db-palette input:focus{outline:0}
-.db-palette ul{flex:1;min-height:0;margin:0;padding:6px;list-style:none;overflow-y:auto}
+.db-palette ul{margin:0;padding:6px;list-style:none}
 .db-palette li{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:36px;padding:4px 14px;border-radius:9px;font-size:.875rem;cursor:pointer}
 .db-palette li span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .db-palette li small{flex:none;max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.75rem;color:var(--ink-3)}
 .db-palette li[aria-selected="true"]{background:var(--ink);color:var(--on-ink)}
 .db-palette li[aria-selected="true"] small{color:var(--on-ink-2)}
 .db-palette-foot{padding:9px 20px 11px;border-top:1px solid var(--line);font-size:.75rem;color:var(--ink-3)}
+
+/* On iPad the on-screen keyboard can take up over half the landscape view. */
+.db-dialog[open][data-keyboard]{
+  inset-block:var(--db-vtop) calc(100% - var(--db-vtop) - var(--db-vh));
+  margin-block:auto;max-height:min(760px,calc(var(--db-vh) - 16px))
+}
+.db-dialog[data-keyboard] :is(.db-dlg-head,.db-dlg-foot){padding-block:6px}
+.db-dialog[data-keyboard] .db-dlg-body{min-height:6rem;padding-bottom:8px}
+
+@media (pointer:coarse){
+  .db-dialog :is(.db-dlg-head,.db-dlg-foot,.db-seg) button,.db-palette li{min-height:44px}
+  .db-dialog .db-dlg-head .db-btn-icon{min-width:44px}
+  .db-dialog :is(.db-brief,.db-meet-main textarea){font-size:1rem}
+}
 
 .db-dialog.db-focus{width:100vw;height:100dvh;max-height:none;border-radius:0;background:#15181d;--ink:#eef0f3;--ink-2:#b7bec8;--tick:#343b45;--raise:#2a2f37}
 .db-focus-in{margin:auto;width:min(760px,calc(100vw - 48px));text-align:center}
@@ -677,7 +696,7 @@ button.db-day{cursor:pointer}
   .db .home-sw-form input[type=text],.db .home-sw-form input[type=date],.db-add input,.db .home-sw-add{min-height:44px;font-size:1rem}
   .db .home-sw-form{grid-template-columns:minmax(0,1fr) auto}
   .db .home-sw-form input[type=text],.db .home-sw-submit{grid-column:1/-1}
-  .db-dialog:not(.db-focus):not(.db-wall){max-height:calc(100dvh - 20px)}
+  .db-dialog:not(.db-focus):not(.db-wall):not([data-keyboard]){max-height:calc(100dvh - 20px)}
   .db-notes{flex-direction:column;align-items:stretch;gap:6px}
   .db-notes h2{display:flex;align-items:center}
   .db-notes-list{flex-direction:column}
