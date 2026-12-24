@@ -12,6 +12,7 @@
   var TABLE = 'meeting_notes';
   var COLUMNS = 'id, title, meeting_date, body, used, deleted_at, created_at, updated_at';
   var PAGE = 500;
+  var WAIT_MS = 20000;
 
   function session() {
     var db = window.supabase;
@@ -30,6 +31,16 @@
       : 'Couldn’t reach your notes.');
     e.exists = String(err.code) === '23505';
     return e;
+  }
+  /* On poor wifi a request can hang without failing. Give up so the page can say so and try again. */
+  function timed(fn) {
+    return function () {
+      var args = arguments;
+      return new Promise(function (ok, no) {
+        var t = setTimeout(function () { no(new Error('The connection is slow.')); }, WAIT_MS);
+        fn.apply(null, args).then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); });
+      });
+    };
   }
   function read(row) {
     return { id: row.id, title: row.title || '', date: String(row.meeting_date).slice(0, 10), body: row.body || '', used: Array.isArray(row.used) ? row.used : [], deletedAt: row.deleted_at || '', createdAt: row.created_at, updatedAt: row.updated_at };
@@ -74,6 +85,6 @@
 
   window.MeetingNotes = {
     user: function () { return session().then(function (s) { return s.user.id; }); },
-    list: list, get: get, add: add, update: update, setDeleted: setDeleted, erase: erase
+    list: timed(list), get: timed(get), add: timed(add), update: timed(update), setDeleted: timed(setDeleted), erase: timed(erase)
   };
 })();

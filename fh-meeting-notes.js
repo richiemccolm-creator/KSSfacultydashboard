@@ -200,7 +200,7 @@
       var was = had[openId] && copyOf(had[openId]);
       notes = {};
       rows.forEach(function (r) { notes[r.id] = r; });
-      Object.keys(had).forEach(function (id) { if (had[id].dirty || had[id].busy || had[id].prefilled) notes[id] = had[id]; });
+      Object.keys(had).forEach(function (id) { if (had[id].dirty || had[id].busy || had[id].prefilled || (had[id].isNew && id === openId)) notes[id] = had[id]; });
       problem = '';
       loaded = true;
       if (openId && !notes[openId]) { openId = ''; renderEdit(); }
@@ -409,6 +409,8 @@
       go.disabled = true;
       var texts = lines.filter(function (l) { return l.on; }).map(function (l) { return l.text; });
       (isTask ? toTasks(n, texts) : toAnnouncements(n, texts)).then(function (count) {
+        // The list may have reloaded while this was open, so mark the note as it is now.
+        n = notes[n.id] || n;
         texts.slice(0, count).forEach(function (t) { if (!n.used.some(function (u) { return u.as === as && u.text === t; })) n.used = n.used.concat({ text: t, as: as }); });
         if (count) changed(n);
         if (count < texts.length) go.disabled = false;
@@ -541,6 +543,7 @@
     fit();
     S.user().then(function (id) {
       prefix = 'fh-meeting-note:' + id + ':';
+      $('mnNew').disabled = false;
       keptNotes().forEach(function (n) { n.dirty = true; n.seq = 1; n.stored = true; n.used = n.used || []; notes[n.id] = n; });
       if (Object.keys(notes).length) renderRows();
       return refresh();
@@ -553,7 +556,7 @@
     });
     window.DataService.getSharedCalendarEvents().then(function (e) { events = e || []; }, function () { /* the default calendar still gives the dates */ });
     setInterval(flush, RETRY_MS);
-    window.addEventListener('online', flush);
+    window.addEventListener('online', function () { flush().then(refresh); });
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flush();
