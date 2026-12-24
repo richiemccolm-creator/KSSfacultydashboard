@@ -329,7 +329,7 @@
     ['notes', 'Working notes'], ['actionsAgreed', 'Actions agreed']
   ];
 
-  function centreMeeting(id) {
+  function centreMeeting(id, smooth) {
     var scroll = document.getElementById('dmp-gantt-scroll');
     var btn = Array.from(scroll.querySelectorAll('[data-meeting]')).find(function (el) {
       return el.dataset.meeting === id;
@@ -337,8 +337,10 @@
     if (!btn) return;
     var label = scroll.querySelector('.dmp-timeline th');
     var inset = label ? label.offsetWidth : 0;
-    scroll.scrollLeft += btn.getBoundingClientRect().left - scroll.getBoundingClientRect().left
+    var left = scroll.scrollLeft + btn.getBoundingClientRect().left - scroll.getBoundingClientRect().left
       - inset - Math.max(0, (scroll.clientWidth - inset - btn.offsetWidth) / 2);
+    smooth = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroll.scrollTo({ left: left, behavior: smooth ? 'smooth' : 'instant' });
   }
 
   function fitCell(cell) {
@@ -386,6 +388,7 @@
           '>' + esc(value) + '</textarea></td>';
       }).join('') + '</tr>';
     }).join('');
+    requestAnimationFrame(markInView);
     root.innerHTML = '<table class="dmp-timeline" aria-label="Meeting timeline"><thead><tr><th>Meeting</th>' +
       headers + '</tr></thead><tbody>' + body + '</tbody></table>';
     fitTimeline();
@@ -468,18 +471,85 @@
     }
   }
 
+  // Every dot is a meeting, grouped by month. Drawn as on the Head Hub's planner.
   function renderNext() {
-    var el = document.getElementById('dmp-next');
-    if (!el) return;
-    var n = nextMeeting();
-    if (!n) {
-      el.innerHTML = '<p class="dmp-next-title">DM Planner 2026–27</p>';
-      return;
+    var list = sortedMeetings();
+    var next = nextMeeting();
+    var today = todayISO();
+    var jump = next || list[list.length - 1];
+    var calendar = document.getElementById('dpCalendar');
+    var kept = calendar.scrollLeft;
+    document.getElementById('dpYear').hidden = !jump;
+    if (!jump) return;
+    function part(iso, options) {
+      var d = parseISO(iso);
+      return d ? d.toLocaleDateString('en-GB', options) : '';
     }
-    el.innerHTML =
-      '<p class="dmp-next-title">Next · ' + esc(pinCode(n)) + '</p>' +
-      '<span class="dmp-next-meta">' + esc(formatLong(n.date)) + ' · ' + esc(n.title) + '</span>' +
-      '<button type="button" class="dmp-btn" data-meeting="' + esc(n.id) + '">Open</button>';
+    var short = { weekday: 'short', day: 'numeric', month: 'short' };
+    var button = document.getElementById('dpNext');
+    button.dataset.jump = jump.id;
+    button.innerHTML = '<span>' + (next ? 'Next meeting' : 'Last meeting') + '</span><strong>' +
+      esc(pinCode(jump)) + ' <i>·</i> ' + esc(part(jump.date, short)) + '</strong>' +
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+    var groups = [];
+    list.forEach(function (m) {
+      var key = String(m.date).slice(0, 7);
+      var group = groups[groups.length - 1];
+      if (!group || group.key !== key) groups.push(group = { key: key, items: [] });
+      group.items.push(m);
+    });
+    calendar.innerHTML = groups.map(function (g) {
+      return '<div class="dp-month" style="--days:' + g.items.length + '"><b>' + esc(part(g.items[0].date, { month: 'short' })) + '</b><div>' +
+        g.items.map(function (m) {
+          var hint = esc([pinCode(m), part(m.date, short), m.title].join(', '));
+          return '<button type="button" data-jump="' + esc(m.id) + '" title="' + hint + '" aria-label="' + hint + '" class="' +
+            (m.type === 'MOD' ? 'moderation ' : '') + (m === next ? 'upcoming' : m.date < today ? 'past' : '') +
+            '"><i></i><span>' + esc(part(m.date, { day: 'numeric' })) + '</span></button>';
+        }).join('') + '</div></div>';
+    }).join('');
+    calendar.scrollLeft = kept;
+    markInView();
+  }
+
+  // Light up the dates whose columns are on screen.
+  function markInView() {
+    var scroll = document.getElementById('dmp-gantt-scroll');
+    var seen = {};
+    var label = scroll.querySelector('.dmp-timeline th');
+    if (label) {
+      var box = scroll.getBoundingClientRect();
+      var left = box.left + label.offsetWidth;
+      scroll.querySelectorAll('thead [data-meeting]').forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        var mid = (r.left + r.right) / 2;
+        if (mid > left && mid < box.right) seen[el.dataset.meeting] = true;
+      });
+    }
+    document.getElementById('dpCalendar').querySelectorAll('[data-jump]').forEach(function (el) {
+      el.classList.toggle('in-view', !!seen[el.dataset.jump]);
+    });
+  }
+
+  // On a narrow screen the strip scrolls sideways, so keep the chosen date showing.
+  function showDate(id) {
+    var calendar = document.getElementById('dpCalendar');
+    var pin = Array.from(calendar.querySelectorAll('[data-jump]')).find(function (el) { return el.dataset.jump === id; });
+    if (!pin || calendar.scrollWidth <= calendar.clientWidth) return;
+    var r = pin.getBoundingClientRect();
+    calendar.scrollLeft += (r.left + r.right) / 2 - calendar.getBoundingClientRect().left - calendar.clientWidth / 2;
+  }
+
+  function jumpToMeeting(id) {
+    var m = findMeeting(id);
+    if (!m) return;
+    var redraw = chartView || !passesFilters(m) || state.selectedId;
+    if (!passesFilters(m)) Object.keys(state.filters).forEach(function (key) { state.filters[key] = 'all'; });
+    chartView = false;
+    // With the details open, the date chosen is the meeting they show.
+    if (state.selectedId) state.selectedId = id;
+    if (redraw) renderAll();
+    centreMeeting(id, !redraw);
+    showDate(id);
   }
 
   function field(id, label, value, multiline) {
@@ -710,6 +780,8 @@
       else if (a === 'jump-term') jumpToTerm(act.getAttribute('data-term'));
       return;
     }
+    var date = e.target.closest('[data-jump]');
+    if (date) { jumpToMeeting(date.getAttribute('data-jump')); return; }
     var bar = e.target.closest('[data-meeting]');
     if (bar) {
       state.selectedId = bar.getAttribute('data-meeting');
@@ -818,12 +890,14 @@
     }
     renderAll();
     var n = nextMeeting();
-    if (n) centreMeeting(n.id);
+    if (n) { centreMeeting(n.id); showDate(n.id); }
+    markInView();
     // The font can arrive after the boxes are measured, which cut off the last line.
     if (document.fonts) document.fonts.ready.then(fitTimeline);
     if (window.ResizeObserver) {
       new ResizeObserver(function () {
         fitTimeline();
+        markInView();
       }).observe(document.getElementById('dmp-gantt-scroll'));
     }
   }
@@ -845,6 +919,11 @@
     if (e.target && e.target.getAttribute('data-field') && e.target.tagName !== 'SELECT') onChange(e);
   });
   document.addEventListener('keydown', onKey);
+  var scrollFrame;
+  document.addEventListener('scroll', function (e) {
+    if (e.target.id !== 'dmp-gantt-scroll' || scrollFrame) return;
+    scrollFrame = requestAnimationFrame(function () { scrollFrame = null; markInView(); });
+  }, true);
 
   function waitAuth() {
     if (window.__authReady) { start(); return; }
