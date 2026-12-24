@@ -1,5 +1,5 @@
 /**
- * Parse the official DM Word template into agenda rows + optional metadata.
+ * Parse the official PLI Word template into agenda rows + optional metadata.
  */
 (function(global) {
   function norm(s) {
@@ -44,7 +44,7 @@
       }
     });
     if (!best) {
-      throw new Error('Template mismatch: could not find the DM agenda table.');
+      throw new Error('Template mismatch: could not find the PLI agenda table.');
     }
 
     var bodyRows = Array.prototype.slice.call(best.table.querySelectorAll('tr')).slice(1);

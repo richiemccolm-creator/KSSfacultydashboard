@@ -27,7 +27,7 @@ const NAV = [
     { id:"class-management", label:"Class Management", href:"class_management.html",        icon:"users"    },
     { id:"policies",         label:"School Policies",  href:"policies.html",                icon:"doc"      },
     { id:"announcements",    label:"Announcements",    href:"fh_announcements.html",        icon:"megaphone"},
-    { id:"meetings",         label:"Department Meetings", href:"fh_department_meetings.html", icon:"chat" },
+    { id:"meetings",         label:"PLIs", href:"fh_department_meetings.html", icon:"chat" },
     { id:"purchase",         label:"Purchase Orders",  href:"purchase_orders.html",         icon:"cart"     },
     { id:"visits",           label:"Class Visits",     href:"class-visit-feedback.html",    icon:"eye"      },
   ]},

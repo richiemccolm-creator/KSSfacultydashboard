@@ -248,7 +248,7 @@
     },
     {
       id: 'meetings',
-      label: 'Department Meetings',
+      label: 'PLIs',
       panel: 'embed-department-meetings',
       qis: ['1.1', '1.3', '1.4', '2.3'],
       fetch: function() {

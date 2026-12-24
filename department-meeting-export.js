@@ -1,5 +1,5 @@
 /**
- * Export department meeting agenda table to a Word-openable .doc (HTML MIME).
+ * Export PLI agenda table to a Word-openable .doc (HTML MIME).
  */
 (function (global) {
   function esc(s) {
@@ -21,7 +21,7 @@
    * @param {Array<{agenda_item:string,details:string,time_allocated:string,minutes:string,action_items:string}>} rows
    */
   function downloadMeetingWord(meeting, rows) {
-    var title = (meeting && meeting.title && meeting.title.trim()) ? meeting.title.trim() : 'Department meeting';
+    var title = (meeting && meeting.title && meeting.title.trim()) ? meeting.title.trim() : 'PLI';
     var dateStr = (meeting && meeting.meeting_date) ? meeting.meeting_date : '';
     var status =
       meeting && meeting.minutes_recording_status === 'complete' ? 'Minutes complete' : 'Minutes in progress';

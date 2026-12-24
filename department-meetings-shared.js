@@ -1,5 +1,5 @@
 /**
- * Shared HGIOS4-style agenda labels and validation for departmental meetings.
+ * Shared HGIOS4-style agenda labels and validation for PLIs.
  */
 (function() {
   window.DEPARTMENT_MEETINGS_FIRST_ROW_QI = '2.3 Learning, Teaching and Assessment';

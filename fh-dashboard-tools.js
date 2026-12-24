@@ -299,7 +299,7 @@
       var title = 'Week of ' + starting(which).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
       if (dialog.contains(toastBox)) document.body.appendChild(toastBox);
       dialog.innerHTML = '';
-      openDialog(frame('Weekly briefing', 'Written from the calendar, the DM Planner and your faculty focus. Edit it before you use it.',
+      openDialog(frame('Weekly briefing', 'Written from the calendar, the PLI Planner and your faculty focus. Edit it before you use it.',
         '<div class="db-seg" role="group" aria-label="Choose a week">' + [0, 1].map(function (n) {
           return '<button type="button" data-week="' + n + '" data-fk="wk-' + n + '" aria-pressed="' + (n === which) + '">Week of ' + esc(starting(n).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</button>';
         }).join('') + '</div><textarea class="db-brief" rows="16" aria-label="Briefing text" data-fk="brief">' + esc(drafts[which]) + '</textarea>',
@@ -502,7 +502,7 @@
     var ann = (D.data.announcements || []).filter(function (a) { return a.state !== 'archived'; }).map(function (a) { return { label: a.title, more: 'announcement', hint: 'Announcement, ' + a.state, run: go('fh_announcements.html?tab=' + a.state) }; });
     var tasks = (D.data.tasks || []).map(function (t) { return { label: t.title, more: 'task', hint: 'Task' + (t.dueDate ? ', ' + D.dayLabel(t.dueDate) : ''), run: function () { D.showTask(t.id); } }; });
     var events = D.upcoming(function () { return true; }).map(function (e) { return { label: e.title, more: 'calendar event', hint: D.shortDate(D.parseYmd(e.date)), run: function () { D.showDate(String(e.date).slice(0, 10)); } }; });
-    var minutes = (D.data.meetings || []).map(function (m) { return { label: m.title || 'Department meeting', more: 'meeting minutes', hint: 'Minutes, ' + D.shortDate(D.parseYmd(m.meeting_date)), run: go('fh_department_meetings.html') }; });
+    var minutes = (D.data.meetings || []).map(function (m) { return { label: m.title || 'PLI', more: 'meeting minutes', hint: 'Minutes, ' + D.shortDate(D.parseYmd(m.meeting_date)), run: go('fh_department_meetings.html') }; });
     return actions().concat(pages(), people(), classes(), tasks, events, ann, minutes);
   }
   // "free tue 3", "who is free thursday p2", "free now"

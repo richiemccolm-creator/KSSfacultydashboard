@@ -1,4 +1,4 @@
-/* The Head Hub's view of the same year document as the staff DM planner.
+/* The Head Hub's view of the same year document as the staff PLI planner.
    A card's priorities are the agenda in order, never a separate copy. */
 (function () {
   'use strict';
@@ -80,11 +80,12 @@
 
   // Every marked date is a real session. Use IDs, as the two MOD 3s have the same code.
   function drawYear() {
+    window.renderPliQuality(all, jump);
     $('dpYear').hidden = !all.length;
-    var jump = next || all[all.length - 1];
-    if (!jump) return;
+    var jumpMeeting = next || all[all.length - 1];
+    if (!jumpMeeting) return;
     $('dpNext').innerHTML = '<span>' + (next ? 'Next meeting' : 'Last meeting') + '</span><strong>' +
-      esc(label(jump)) + ' <i>·</i> ' + esc(format(jump.date)) + '</strong>' + icon('right');
+      esc(label(jumpMeeting)) + ' <i>·</i> ' + esc(format(jumpMeeting.date)) + '</strong>' + icon('right');
     var groups = [];
     all.forEach(function (m) {
       var key = String(m.date).slice(0,7);
@@ -230,7 +231,7 @@
     plan = data;
     all = data.meetings.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     next = all.find(function (m) { return m.date >= today() && !recorded(m); });
-    $('dpSession').textContent = [plan.faculty, (plan.schoolYear || year).replace('-', '–')].filter(Boolean).join(' · ');
+    $('dpSession').textContent = ['Professional Learning and Improvement Meetings', plan.faculty, (plan.schoolYear || year).replace('-', '–')].filter(Boolean).join(' · ');
     $('dpMeetings').hidden = false;
     $('dpNew').hidden = !editable;
     $('dpTerm').innerHTML = '<option value="">All terms</option>' + termOptions($('dpTerm').value);
@@ -318,7 +319,7 @@
       '<fieldset data-section="plan">' +
       field('title', 'Meeting focus', m.title, 'text', true) +
       '<div class="dp-pair">' + field('date', 'Date', m.date, 'date', true) +
-      select('type', 'Type', m.type, { DM: 'Department meeting', MOD: 'Moderation' }) + '</div>' +
+      select('type', 'Type', m.type, { DM: 'PLI', MOD: 'Moderation' }) + '</div>' +
       '<div class="dp-pair">' + field('code', 'Meeting code', m.code, 'text', true) + field('lead', 'Lead', m.lead) + '</div>' +
       '<div class="dp-agenda-title"><h3>Agenda &amp; priorities</h3>' +
       (editable ? '<button type="button" class="dp-btn" data-add>' + icon('plus') + 'Add item</button>' : '') +

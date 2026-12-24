@@ -1,5 +1,5 @@
 /**
- * Faculty DM / MOD Planner — one JSON document per school year.
+ * Faculty PLI / MOD Planner — one JSON document per school year.
  * School managers write; all authenticated faculty can load.
  */
 (function () {
@@ -78,6 +78,19 @@
     return JSON.parse(JSON.stringify(seed));
   }
 
+  // Retain legacy type and IDs for existing filters and stored documents.
+  function pliLabels(plan) {
+    plan.meetings.forEach(function (meeting) {
+      Object.keys(meeting).forEach(function (key) {
+        if (key !== 'type' && key !== 'id' && typeof meeting[key] === 'string') {
+          meeting[key] = meeting[key].replace(/\bDM(?=s?\b|\d)/g, 'PLI')
+            .replace(/\bdepartment(?:al)? meeting(s?)\b/gi, 'PLI$1');
+        }
+      });
+    });
+    return plan;
+  }
+
   function isPlanner(data) {
     return !!(data && Array.isArray(data.meetings));
   }
@@ -97,7 +110,7 @@
       return new Promise(function (resolve, reject) {
         var finish = function (data) {
           if (!isPlanner(data)) resolve(cloneSeed());
-          else resolve(data);
+          else resolve(pliLabels(data));
         };
         if (!useSupabase()) {
           finish(loadLocal());
@@ -124,7 +137,7 @@
               var data = r.data.data;
               if (typeof data === 'object') attachCloudMeta(data, r.data);
               if (!isPlanner(data)) reject(new Error('Invalid saved meeting list.'));
-              else resolve(data);
+              else resolve(pliLabels(data));
             });
         }).catch(reject);
       });
@@ -142,7 +155,7 @@
         }
         ensureCanManage().then(function (ok) {
           if (!ok) {
-            reject(new Error('Only faculty heads and admins can save the DM planner'));
+            reject(new Error('Only faculty heads and admins can save the PLI planner'));
             return;
           }
           getSession().then(function (session) {

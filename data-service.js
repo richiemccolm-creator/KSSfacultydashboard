@@ -12,6 +12,12 @@
     'clplProgress', 'teacherTasksV1', 'stickyNotesV1', 'schoolworkV1', 'myweekV1', 'npa-v1'
   ];
 
+  function pliTitle(row) {
+    if (row && row.title) row.title = row.title.replace(/\bDM(?=s?\b|\d)/g, 'PLI')
+      .replace(/\bdepartment(?:al)? meeting(s?)\b/gi, 'PLI$1');
+    return row;
+  }
+
   function useSupabase() {
     return window.supabase && window.supabase.auth && window.supabase.auth.getSession;
   }
@@ -988,7 +994,7 @@
             resolve((r.data || []).map(function(e) {
               return {
                 id: e.id,
-                title: e.title,
+                title: pliTitle({ title: e.title }).title,
                 date: e.date,
                 category: e.category,
                 description: e.description || '',
@@ -1113,11 +1119,14 @@
       }
       function indexOfMine(list, e) {
         var want = clean(e);
+        var legacyIndex = -1;
         for (var i = 0; i < list.length; i++) {
           var x = clean(list[i] || {});
-          if (x.title === want.title && x.date === want.date && x.category === want.category) return i;
+          if (x.date !== want.date || x.category !== want.category) continue;
+          if (x.title === want.title) return i;
+          if (pliTitle(x).title === want.title) legacyIndex = i;
         }
-        return -1;
+        return legacyIndex;
       }
       function sharedRow(e) { var row = clean(e); row.description = row.description || null; return row; }
       function gone() { return new Error('That entry has changed or gone. Refresh and try again.'); }
@@ -1176,7 +1185,7 @@
         var shared = res[0] || [];
         var personal = res[1];
         if (!Array.isArray(personal)) personal = [];
-        var personalTagged = personal.map(function(e) { return Object.assign({}, e, { source: 'personal' }); });
+        var personalTagged = personal.map(function(e) { return pliTitle(Object.assign({}, e, { source: 'personal' })); });
         var combined = shared.concat(personalTagged);
         combined.sort(function(a, b) { return (a.date || '').localeCompare(b.date || ''); });
         return combined;
@@ -1273,7 +1282,7 @@
               resolve([]);
               return;
             }
-            resolve(r.data || []);
+            resolve((r.data || []).map(pliTitle));
           });
       });
     },
@@ -1293,7 +1302,7 @@
               reject(r.error);
               return;
             }
-            resolve(r.data || null);
+            resolve(pliTitle(r.data) || null);
           });
       });
     },

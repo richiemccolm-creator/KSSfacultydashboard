@@ -1,4 +1,4 @@
-/** Art & Drama DM / MOD Planner 2026–27 — seeded from KSS DM Planner Art & Drama 26-27.xlsx. */
+/** Art & Drama PLI / MOD Planner 2026–27 — seeded from KSS PLI Planner Art & Drama 26-27.xlsx. */
 window.DM_PLANNER_SEED = {
   "version": 1,
   "schoolYear": "2026-27",
@@ -38,7 +38,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-1",
       "type": "DM",
-      "code": "DM 1",
+      "code": "PLI 1",
       "date": "2026-08-18",
       "dateLabel": "Tue 18 Aug 26",
       "term": "T1",
@@ -53,7 +53,7 @@ window.DM_PLANNER_SEED = {
       "agenda": "• Present Qualification Scotland exam results 2025-26\n• Breakdown by subject: Drama, Art & Photography (NPA/Higher)\n• Compare against school/national benchmarks\n• Distribute individual class analysis packs for staff review\n• Staff independent review time (30 min) — annotate own class results",
       "collegialActivity": "Individual annotation of class results packs;\nStaff review own class performance data quietly",
       "preparation": "QS results packs per teacher;\nNational comparison data;\nAnalysis framework template;",
-      "intendedOutcomes": "• Staff have reviewed their class results\n• Initial reflections noted on analysis frameworks\n• Key questions identified for DM 2 deep-dive",
+      "intendedOutcomes": "• Staff have reviewed their class results\n• Initial reflections noted on analysis frameworks\n• Key questions identified for PLI 2 deep-dive",
       "actionsAgreed": "(Complete after meeting)",
       "lead": "Faculty Head",
       "targetDate": "",
@@ -64,7 +64,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-2",
       "type": "DM",
-      "code": "DM 2",
+      "code": "PLI 2",
       "date": "2026-08-25",
       "dateLabel": "Tue 25 Aug 26",
       "term": "T1",
@@ -79,7 +79,7 @@ window.DM_PLANNER_SEED = {
       "reminders": "Interim reports due S4 3rd Sept",
       "agenda": "• Share faculty-level analysis: patterns, trends, strengths & concerns\n• Discuss Drama, Art, Photography results in depth\n• Identify 2–3 key improvement actions per subject\n• Prepare talking points for HT link meeting\n• Map QS findings onto DIP 2026-27 Grand Challenges (share current draft)",
       "collegialActivity": "Collaborative data analysis activity;\nSmall groups per subject, then share back;\nDraft HT meeting agenda together",
-      "preparation": "Staff analysis frameworks from DM 1;\nFaculty attainment data summary;\nDIP 2026-27 document;\nHT meeting agenda template",
+      "preparation": "Staff analysis frameworks from PLI 1;\nFaculty attainment data summary;\nDIP 2026-27 document;\nHT meeting agenda template",
       "intendedOutcomes": "• Deep analysis completed for Drama, Art & Photography\n• 2-3 improvement actions agreed per subject\n• HT meeting talking points prepared\n• SQA findings linked to DIP priorities",
       "actionsAgreed": "(Complete after meeting)",
       "lead": "Faculty Head",
@@ -91,7 +91,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-3",
       "type": "DM",
-      "code": "DM 3",
+      "code": "PLI 3",
       "date": "2026-09-08",
       "dateLabel": "Tue 8 Sep 26",
       "term": "T1",
@@ -111,14 +111,14 @@ window.DM_PLANNER_SEED = {
       "actionsAgreed": "(Complete after meeting)",
       "lead": "Faculty Head",
       "targetDate": "",
-      "trackingEntered": "S2 Drama TP2 (Areas of Stage) — nearing completion; plan tracking entry for DM 4",
+      "trackingEntered": "S2 Drama TP2 (Areas of Stage) — nearing completion; plan tracking entry for PLI 4",
       "notes": "",
       "status": "upcoming"
     },
     {
       "id": "dm-4",
       "type": "DM",
-      "code": "DM 4",
+      "code": "PLI 4",
       "date": "2026-09-29",
       "dateLabel": "Tue 29 Sep 26",
       "term": "T1",
@@ -144,7 +144,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-5",
       "type": "DM",
-      "code": "DM 5",
+      "code": "PLI 5",
       "date": "2026-10-06",
       "dateLabel": "Tue 6 Oct 26",
       "term": "T1",
@@ -171,7 +171,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-6",
       "type": "DM",
-      "code": "DM 6",
+      "code": "PLI 6",
       "date": "2026-10-20",
       "dateLabel": "Tue 20 Oct 26",
       "term": "T1",
@@ -223,7 +223,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-7",
       "type": "DM",
-      "code": "DM 7",
+      "code": "PLI 7",
       "date": "2026-11-17",
       "dateLabel": "Tue 17 Nov 26",
       "term": "T1",
@@ -275,7 +275,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-8",
       "type": "DM",
-      "code": "DM 8",
+      "code": "PLI 8",
       "date": "2026-12-15",
       "dateLabel": "Tue 15 Dec 26",
       "term": "T2",
@@ -296,14 +296,14 @@ window.DM_PLANNER_SEED = {
       "actionsAgreed": "(Complete after meeting)",
       "lead": "Faculty Head",
       "targetDate": "",
-      "trackingEntered": "Drama S1 TP3 · Drama S2 TP5 · Drama S3 TP4\nArt S3 TP2 (if not DM 7)",
+      "trackingEntered": "Drama S1 TP3 · Drama S2 TP5 · Drama S3 TP4\nArt S3 TP2 (if not PLI 7)",
       "notes": "",
       "status": "upcoming"
     },
     {
       "id": "dm-9",
       "type": "DM",
-      "code": "DM 9",
+      "code": "PLI 9",
       "date": "2027-01-05",
       "dateLabel": "Tue 5 Jan 27",
       "term": "T2",
@@ -354,7 +354,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-10",
       "type": "DM",
-      "code": "DM 10",
+      "code": "PLI 10",
       "date": "2027-01-26",
       "dateLabel": "Tue 26 Jan 27",
       "term": "T2",
@@ -433,7 +433,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-12",
       "type": "DM",
-      "code": "DM 12",
+      "code": "PLI 12",
       "date": "2027-03-23",
       "dateLabel": "Tue 23 Mar 27",
       "term": "T3",
@@ -462,7 +462,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-13",
       "type": "DM",
-      "code": "DM 13",
+      "code": "PLI 13",
       "date": "2027-03-30",
       "dateLabel": "Tue 30 Mar 27",
       "term": "T3",
@@ -490,7 +490,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-14",
       "type": "DM",
-      "code": "DM 14",
+      "code": "PLI 14",
       "date": "2027-05-11",
       "dateLabel": "Tue 11 May 27",
       "term": "T4",
@@ -517,7 +517,7 @@ window.DM_PLANNER_SEED = {
     {
       "id": "dm-15",
       "type": "DM",
-      "code": "DM 15",
+      "code": "PLI 15",
       "date": "2027-05-18",
       "dateLabel": "Tue 18 May 27",
       "term": "T4",

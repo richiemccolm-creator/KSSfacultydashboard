@@ -1,5 +1,5 @@
 /**
- * Faculty DM / MOD Planner 2026–27
+ * Faculty PLI / MOD Planner 2026–27
  */
 (function () {
   var GCS = ['Progress', 'Wellbeing', 'Inclusion'];
@@ -225,7 +225,7 @@
     var qiOpts = [{ v: 'all', l: 'All QI' }].concat(qi.map(function (q) { return { v: q, l: q }; }));
     document.getElementById('dmp-filters').innerHTML =
       sel('term', 'Term', [{ v: 'all', l: 'All terms' }, { v: 'T1', l: 'Term 1' }, { v: 'T2', l: 'Term 2' }, { v: 'T3', l: 'Term 3' }, { v: 'T4', l: 'Term 4' }]) +
-      sel('type', 'Type', [{ v: 'all', l: 'Meetings and moderation' }, { v: 'DM', l: 'Meetings' }, { v: 'MOD', l: 'Moderation' }]) +
+      sel('type', 'Type', [{ v: 'all', l: 'Meetings and moderation' }, { v: 'DM', l: 'PLIs' }, { v: 'MOD', l: 'Moderation' }]) +
       sel('gc', 'Grand Challenge', [{ v: 'all', l: 'All challenges' }].concat(GCS.map(function (g) { return { v: g, l: g }; }))) +
       sel('qi', 'QI', qiOpts) + '<button class="dmp-btn" data-act="reset">Clear filters</button>';
   }
@@ -239,7 +239,7 @@
     html += iconBtn('', ICON.print, 'Print schedule', 'data-act="print"');
     var minutesHref = window.DMP_EMBED ? 'faculty-hub.html?panel=embed-department-meetings' : 'department_meetings.html';
     var minutesTarget = window.DMP_EMBED ? ' target="_top"' : '';
-    html += '<a class="dmp-btn" href="' + minutesHref + '"' + minutesTarget + '>Department meetings</a>';
+    html += '<a class="dmp-btn" href="' + minutesHref + '"' + minutesTarget + '>PLIs</a>';
     document.getElementById('dmp-toolbar-actions').innerHTML = html;
   }
 
@@ -413,7 +413,7 @@
 
     var next = nextMeeting();
     var lanes = [
-      { id: 'DM', label: 'Meetings' },
+      { id: 'DM', label: 'PLIs' },
       { id: 'MOD', label: 'Moderation' }
     ];
     var laneHtml = lanes.map(function (lane) {
@@ -479,6 +479,7 @@
     var jump = next || list[list.length - 1];
     var calendar = document.getElementById('dpCalendar');
     var kept = calendar.scrollLeft;
+    window.renderPliQuality(list, jumpToMeeting);
     document.getElementById('dpYear').hidden = !jump;
     if (!jump) return;
     function part(iso, options) {
@@ -593,7 +594,7 @@
         '<div class="dmp-grid2">' +
           field('dmp-code', 'Meeting', m.code || '') +
           '<div class="dmp-field"><label for="dmp-type">Type</label><select id="dmp-type" data-field="type"' + typeDisabled + '>' +
-            '<option value="DM"' + (m.type === 'DM' ? ' selected' : '') + '>Department meeting</option>' +
+            '<option value="DM"' + (m.type === 'DM' ? ' selected' : '') + '>PLI</option>' +
             '<option value="MOD"' + (m.type === 'MOD' ? ' selected' : '') + '>Moderation</option>' +
           '</select></div>' +
         '</div>' +
@@ -618,7 +619,7 @@
         field('dmp-collegialActivity', 'Collegial working', m.collegialActivity || '', true) +
         field('dmp-preparation', 'Preparation required', m.preparation || '', true) +
         field('dmp-intendedOutcomes', 'Intended outcomes', m.intendedOutcomes || '', true) +
-        field('dmp-trackingEntered', 'Tracking entered at this DM', m.trackingEntered || '', true) +
+        field('dmp-trackingEntered', 'Tracking entered at this PLI', m.trackingEntered || '', true) +
         '<h3 class="dmp-section-title">After the meeting</h3>' +
         '<div class="dmp-field"><label for="dmp-status">Status</label><select id="dmp-status" data-field="status"' + typeDisabled + '>' +
           '<option value="upcoming"' + (m.status === 'upcoming' ? ' selected' : '') + '>Upcoming</option>' +
@@ -665,7 +666,7 @@
     return {
       id: 'm-' + Date.now(),
       type: 'DM',
-      code: 'DM',
+      code: 'PLI',
       date: d,
       dateLabel: formatLong(d),
       term: termForDate(d) || 'T1',
@@ -701,7 +702,7 @@
     copy.id = 'm-' + Date.now();
     copy.minutes = copy.notes = copy.actionsAgreed = copy.trackingEntered = copy.targetDate = '';
     copy.status = 'upcoming';
-    copy.code = (src.code || 'DM') + ' copy';
+    copy.code = (src.code || 'PLI') + ' copy';
     copy.title = (src.title || 'Meeting') + ' (copy)';
     var d = parseISO(src.date);
     if (d) { d.setDate(d.getDate() + 7); copy.date = toISO(d); copy.term = termForDate(copy.date) || src.term; }
@@ -728,7 +729,7 @@
       var rows = sortedMeetings().map(function (x) {
         return '<p><strong>' + esc(x.code) + '</strong> · ' + esc(formatLong(x.date)) + ' · ' + esc(x.title) + '</p>';
       }).join('');
-      area.innerHTML = '<h1>DM Planner 2026–27</h1>' + rows;
+      area.innerHTML = '<h1>PLI Planner 2026–27</h1>' + rows;
     } else {
       function block(label, val) {
         if (!String(val || '').trim()) return '';

@@ -361,7 +361,7 @@
   function kindOf(e) {
     var c = String(e.category || '');
     if (c === 'reporting' || c === 'deadline') return 'reporting';
-    if (c === 'meeting' || /\b(DM|MOD)\s?\d/i.test(e.title || '')) return 'meeting';
+    if (c === 'meeting' || /\b(DM|PLI|MOD)\s?\d/i.test(e.title || '')) return 'meeting';
     return 'other';
   }
   function num(n, unit) { return '<div class="db-num">' + n + (unit ? '<small>' + unit + '</small>' : '') + '</div>'; }
@@ -384,7 +384,7 @@
     var m = nextMeeting();
     html += m
       ? tile(href('fh_dm_planner.html'), countdown(m.date), esc(m.code || 'Meeting') + ', ' + esc(shortDate(parseYmd(m.date))), m.title)
-      : tile(href('fh_dm_planner.html'), word(data.planner === undefined ? '…' : data.planner === null ? '?' : 'None'), 'Next faculty meeting', data.planner === null ? 'The DM Planner did not load' : 'Nothing planned');
+      : tile(href('fh_dm_planner.html'), word(data.planner === undefined ? '…' : data.planner === null ? '?' : 'None'), 'Next faculty meeting', data.planner === null ? 'The PLI Planner did not load' : 'Nothing planned');
 
     if (data.tasks) {
       var today = ymd(new Date());
@@ -546,7 +546,7 @@
       var md = String(m.meeting_date || '').slice(0, 10);
       return md && md < today && md >= since && m.minutes_recording_status !== 'complete';
     }).slice(0, 3).forEach(function (m) {
-      add('warn', 'Minutes not finished: ' + (m.title || 'Department meeting'), 'Meeting on ' + shortDate(parseYmd(m.meeting_date)), linkBtn(href('fh_department_meetings.html'), 'Open minutes'));
+      add('warn', 'Minutes not finished: ' + (m.title || 'PLI'), 'Meeting on ' + shortDate(parseYmd(m.meeting_date)), linkBtn(href('fh_department_meetings.html'), 'Open minutes'));
     });
 
     var approved = data.approved || [];
@@ -659,9 +659,9 @@
   function renderMeeting() {
     var el = $('dbMeet');
     if (data.planner === undefined) return;
-    if (data.planner === null) { el.innerHTML = '<p class="db-note">The DM Planner didn’t load.</p>'; return; }
+    if (data.planner === null) { el.innerHTML = '<p class="db-note">The PLI Planner didn’t load.</p>'; return; }
     var m = nextMeeting();
-    if (!m) { el.innerHTML = '<p class="db-note">No more meetings in the DM Planner this session.</p>'; return; }
+    if (!m) { el.innerHTML = '<p class="db-note">No more meetings in the PLI Planner this session.</p>'; return; }
     var d = parseYmd(m.date);
     var prep = String(m.preparation || '').split(/[;\n]+/).map(function (s) { return s.replace(/^[•\-\s]+/, '').trim(); }).filter(Boolean);
     var n = daysUntil(m.date);

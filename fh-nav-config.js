@@ -21,7 +21,7 @@ window.FH_NAV = {
   primary: [
     { id: 'overview', label: 'Overview', href: 'faculty_head_hub.html', paths: ['faculty_head_hub.html'] },
     { id: 'announcements', label: 'Announcements', href: 'fh_announcements.html', paths: ['fh_announcements.html'] },
-    { id: 'dm-planner', label: 'DM Planner', href: 'fh_dm_planner.html', paths: ['fh_dm_planner.html'], desc: 'Department meetings, moderation, priorities and preparation' },
+    { id: 'dm-planner', label: 'PLI Planner', href: 'fh_dm_planner.html', paths: ['fh_dm_planner.html'], desc: 'PLIs, moderation, priorities and preparation' },
     { id: 'notes', label: 'Meeting notes', href: 'fh_notes.html', paths: ['fh_notes.html'] },
     { id: 'calendar', label: 'Calendar', href: 'fh_calendar.html', paths: ['fh_calendar.html'] },
     {
@@ -65,8 +65,8 @@ window.FH_NAV = {
       group: 'Improvement & quality',
       items: [
         { id: 'dip', label: 'Improvement Plan 26–27', desc: 'Faculty priorities, actions and department targets.', href: 'faculty-hub.html?panel=dip-main-2627', icon: 'dip' },
-        { id: 'dm-planner', label: 'DM Planner', desc: 'Plan department meetings and moderation across the year.', href: 'fh_dm_planner.html', icon: 'gantt' },
-        { id: 'quality-cal', label: 'Quality Calendar', desc: 'Quality assurance activities through the year.', href: 'faculty-hub.html?panel=embed-quality-calendar', icon: 'quality' },
+        { id: 'dm-planner', label: 'PLI Planner', desc: 'Plan PLIs and moderation across the year.', href: 'fh_dm_planner.html', icon: 'gantt' },
+        { id: 'quality-cal', label: 'Quality Assurance Calendar', desc: 'Quality assurance activities through the year.', href: 'faculty-hub.html?panel=embed-quality-calendar', icon: 'quality' },
         { id: 'class-visits', label: 'Class Visits', desc: 'Record and review class visit feedback.', href: 'faculty-hub.html?panel=embed-class-visit', icon: 'visits' },
         { id: 'qs-attainment', label: 'QS Attainment', desc: 'SQA attainment snapshots for the improvement plan.', href: 'faculty-hub.html?panel=embed-qs-attainment', icon: 'targets' }
       ]
@@ -74,7 +74,7 @@ window.FH_NAV = {
     {
       group: 'Running the faculty',
       items: [
-        { id: 'meetings', label: 'Meetings & Minutes', desc: 'Schedule department meetings and keep minutes.', href: 'fh_department_meetings.html', icon: 'meetings' },
+        { id: 'meetings', label: 'PLIs & Minutes', desc: 'Schedule PLIs and keep minutes.', href: 'fh_department_meetings.html', icon: 'meetings' },
         { id: 'procurement', label: 'Procurement', desc: 'Purchase requests and orders.', href: 'fh_procurement.html', icon: 'procurement' },
         { id: 'backup', label: 'Backup & Restore', desc: 'Download or restore a copy of faculty data.', href: 'faculty-hub.html?panel=data-backup', icon: 'backup' },
         { id: 'tracking-export', label: 'Export all tracking', desc: 'One Excel file of every tracker, for all staff. Admin only.', href: 'tracker_export.html', icon: 'backup', adminOnly: true },

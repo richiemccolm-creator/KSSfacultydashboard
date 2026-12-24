@@ -348,7 +348,7 @@
     var kept = loadMeet();
     var wrote = kept && kept.items.some(function (i) { return i.notes || i.actions; });
     if (wrote && (!m || kept.date !== m.date || kept.code !== (m.code || ''))) meet = kept;
-    else if (!m) { D.toast(D.data.planner ? 'There are no more meetings in the DM Planner.' : 'The DM Planner didn’t load. Use Refresh to try again.'); return; }
+    else if (!m) { D.toast(D.data.planner ? 'There are no more meetings in the PLI Planner.' : 'The PLI Planner didn’t load. Use Refresh to try again.'); return; }
     else if (wrote) meet = kept;
     else {
       // A published agenda in Meetings & Minutes wins over the planner's outline.

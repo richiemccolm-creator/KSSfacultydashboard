@@ -29,7 +29,7 @@
     ]},
     { group: 'Faculty', items: [
       { id: 'embed-procurement', label: 'Procurement' },
-      { id: 'embed-department-meetings', label: 'Department meetings' }
+      { id: 'embed-department-meetings', label: 'PLIs' }
     ]},
     { group: 'Improvement', items: [
       { id: 'dip-main', label: 'Improvement Plan 25–26' },

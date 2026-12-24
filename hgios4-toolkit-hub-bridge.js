@@ -330,7 +330,7 @@
         }
       }
       if (rule.key === 'meeting-minutes' || rule.key === 'faculty-minutes') {
-        if (hubOk('meetings')) return { suggested: true, reason: 'Department meetings published in hub' };
+        if (hubOk('meetings')) return { suggested: true, reason: 'PLIs published in hub' };
       }
       if (rule.key === 'learning-walks') {
         if (hubOk('class-visits') || hubOk('triangulation')) {

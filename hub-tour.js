@@ -192,7 +192,7 @@
       title: 'New request',
       body: 'Add a line per item, save a draft or <strong>Submit for approval</strong>. Follow it in <strong>My requests</strong>.' },
     { chapter: 'Running the faculty', panel: 'embed-department-meetings', target: side('embed-department-meetings'),
-      title: 'Department meetings',
+      title: 'PLIs',
       body: 'Agendas and minutes for faculty meetings. Check the agenda the day before for anything you are down for.' },
     { chapter: 'Running the faculty', panel: 'dip-main-2627', target: 'nav.sidebar-nav-group[aria-label="Improvement plan"]',
       title: 'Improvement plan',
