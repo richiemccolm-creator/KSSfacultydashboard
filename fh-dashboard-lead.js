@@ -27,9 +27,12 @@
     if (D.data.events === undefined) return;
     var monday = D.mondayOf(new Date());
     var events = D.calendarEvents().filter(function (e) { return !D.isHolidayEvent(e); });
+    if (D.aheadKind) events = events.filter(function (e) { return D.kindOf(e) === D.aheadKind; });
     ahead = C.weekLoad(events, monday, WEEKS, D.kindOf, function (d) { return !!D.closedReason(d); });
+    if (D.onWeeks) D.onWeeks(ahead);
     var busy = ahead.filter(function (w) { return w.busy; }).sort(function (a, b) { return b.events.length - a.events.length; });
-    $('dbAheadSub').textContent = busy.length ? 'Busiest is the week of ' + D.parseYmd(busy[0].from).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + ', with ' + busy[0].events.length + ' things on' : 'Nothing out of the ordinary';
+    $('dbAheadSub').textContent = D.desk ? 'Choose a week to set preparation tasks' :
+      busy.length ? 'Busiest is the week of ' + D.parseYmd(busy[0].from).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + ', with ' + busy[0].events.length + ' things on' : 'Nothing out of the ordinary';
     D.paint($('dbAhead'), '<ol class="db-weeks">' + ahead.map(function (w, i) {
       var d = D.parseYmd(w.from);
       var shut = w.shut === 5;
@@ -39,7 +42,7 @@
       }).join('') + (over ? '<span class="db-wk-more">' + over + ' more</span>' : '');
       return '<li><button type="button" class="db-wk' + (i === 0 ? ' is-now' : '') + (shut ? ' is-shut' : '') + (w.busy ? ' is-busy' : '') + '" data-wk="' + i + '" data-fk="wk' + i + '">' +
         '<span class="db-wk-date"><span class="db-sr">Week of </span>' + d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month: 'short' }) + (i === 0 ? '<b>This week</b>' : '') + (w.busy ? '<em>Busy</em>' : '') + '</span>' +
-        (rows || '<span class="db-wk-none">' + (shut ? 'Holiday' : 'Nothing planned') + '</span>') + '</button></li>';
+        (rows || '<span class="db-wk-none">' + (shut ? 'Holiday' : D.aheadKind ? 'No matching dates' : 'Nothing planned') + '</span>') + '</button></li>';
     }).join('') + '</ol>');
   }
   function openWeek(i) {
@@ -155,7 +158,10 @@
         // Come back here once the period is planned, unless a focus timer was started.
         $('dbDialog').addEventListener('close', function () { if (!$('dbFocus').open) draw(); }, { once: true });
       }
-      else if (e.target.closest('[data-fill]')) D.suggestDay().then(draw);
+      else if (e.target.closest('[data-fill]')) {
+        if (D.desk) D.desk.suggestToday();
+        else D.suggestDay().then(draw);
+      }
       else if (e.target.closest('[data-finish]')) { if (D.myDay().iso === today()) finishRitual('started', 'Have a good day.'); else $('dbDialog').close(); }
     }
     draw();
@@ -507,7 +513,7 @@
   }
   function openPanels() {
     var off = hiddenPanels();
-    D.openDialog(D.frame('Choose panels', 'Remembered in this browser. My day, the faculty board and Needs your attention always show.',
+    D.openDialog(D.frame('Choose panels', 'Remembered in this browser. My day, the faculty board and ' + (D.desk ? 'Inbox' : 'Needs your attention') + ' always show.',
       '<ul class="db-list db-choose">' + PANELS.map(function (p) { return '<li><label><input type="checkbox" value="' + p[0] + '"' + (off.indexOf(p[0]) === -1 ? ' checked' : '') + '><span>' + p[1] + '</span></label></li>'; }).join('') + '</ul>', '<button type="button" class="db-btn db-btn-primary" data-close>Done</button>'));
     $('dbDialog').onsubmit = null;
     $('dbDialog').onchange = function () {
@@ -548,6 +554,11 @@
   });
 
   D.openRitual = openRitual;
+  D.openFind = openFind;
+  D.openWall = openWall;
+  D.openWeek = openWeek;
+  D.renderAhead = renderAhead;
+  D.openPanels = openPanels;
   D.loaded = function () { renderAhead(); makeRepeats(); };
   D.redraw = renderAhead;
   renderAhead();

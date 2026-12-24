@@ -105,7 +105,7 @@
   }
   function same(a, b) { return !!a && !!b && a.title === b.title && a.date === b.date && a.body === b.body && JSON.stringify(a.used) === JSON.stringify(b.used); }
   function copyOf(n) { return { id: n.id, title: n.title, date: n.date, body: n.body, used: n.used.slice(), deletedAt: n.deletedAt || '', createdAt: n.createdAt, updatedAt: n.updatedAt, isNew: !!n.isNew }; }
-  function blank(n) { return !n.title.trim() && !n.body.trim(); }
+  function blank(n) { return n.prefilled || (!n.title.trim() && !n.body.trim()); }
   function keep(n) { try { localStorage.setItem(prefix + n.id, JSON.stringify(copyOf(n))); return true; } catch (e) { return false; } }
   function unkeep(id) { try { localStorage.removeItem(prefix + id); } catch (e) { /* storage blocked */ } }
   function keptNotes() {
@@ -120,6 +120,7 @@
   }
 
   function changed(n) {
+    n.prefilled = false;
     n.dirty = true;
     n.seq = (n.seq || 0) + 1;
     n.stored = keep(n);
@@ -199,7 +200,7 @@
       var was = had[openId] && copyOf(had[openId]);
       notes = {};
       rows.forEach(function (r) { notes[r.id] = r; });
-      Object.keys(had).forEach(function (id) { if (had[id].dirty || had[id].busy) notes[id] = had[id]; });
+      Object.keys(had).forEach(function (id) { if (had[id].dirty || had[id].busy || had[id].prefilled) notes[id] = had[id]; });
       problem = '';
       loaded = true;
       if (openId && !notes[openId]) { openId = ''; renderEdit(); }
@@ -285,6 +286,22 @@
     $('mnFilter').value = '';
     open(n.id);
     $('mnName').focus();
+  }
+  // The Head Hub timetable passes just the meeting date, never note text.
+  function openPT(date) {
+    var existing = sorted().find(function (n) {
+      return !n.deletedAt && n.date === date && n.title.trim().toLowerCase() === 'pt meeting';
+    });
+    if (existing) open(existing.id);
+    else {
+      create();
+      // Pre-fill the form. Nothing is stored until the first edit.
+      notes[openId].title = 'PT meeting';
+      notes[openId].date = date;
+      notes[openId].prefilled = true;
+      fill();
+    }
+    $('mnBody').focus();
   }
   function lastTime(n) {
     var t = n.title.trim().toLowerCase();
@@ -529,7 +546,8 @@
       return refresh();
     }, function (err) { problem = err.message; loaded = true; renderRows(); }).then(function () {
       var id = location.hash.slice(1);
-      if (/[?&]new=1\b/.test(location.search)) create();
+      if (/^pt-\d{4}-\d{2}-\d{2}$/.test(id) && ymd(parseYmd(id.slice(3))) === id.slice(3)) openPT(id.slice(3));
+      else if (/[?&]new=1\b/.test(location.search)) create();
       else if (id && notes[id] && !openId) open(id);
       flush();
     });

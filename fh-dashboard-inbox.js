@@ -18,6 +18,7 @@
   var polling = null;
   var seenIds = null;
   var listOpen = false;
+  var seenObserver = null;
 
   function loadNotes() {
     if (polling) return polling;
@@ -95,6 +96,7 @@
     var left = old ? old.scrollLeft : 0;
     box.hidden = !list.length;
     D.paint(box, list.length ? '<h2 id="dbNotesTitle">Notifications <span class="db-count">' + list.length + '</span></h2>' + cards(list) : '<h2 id="dbNotesTitle">Notifications</h2>');
+    if (D.desk) D.desk.refreshInbox();
     if (list.length) box.querySelector('.db-notes-list').scrollLeft = left;
     $('dbBellCount').hidden = !list.length;
     $('dbBellCount').textContent = list.length > 9 ? '9+' : list.length;
@@ -110,13 +112,39 @@
       D.toast(msg + '.');
       D.notify(msg, 'Open the dashboard to see it.');
     }
-    markSeen();
+    if (D.useDesk) watchVisiblePostits();
+    else markSeen();
   }
   // Tells the sender it has been on my screen, the same as the staff hub does.
-  function markSeen() {
+  function markSeen(visible) {
     if (document.visibilityState === 'hidden' || $('dbWall').open) return;
-    var ids = (D.data.postits || []).filter(function (n) { return !n.seenAt; }).map(function (n) { n.seenAt = new Date().toISOString(); return n.id; });
+    var ids = (D.data.postits || []).filter(function (n) { return !n.seenAt && (!visible || visible.has(n.id)); }).map(function (n) { n.seenAt = new Date().toISOString(); return n.id; });
     if (ids.length) window.StaffPostits.markSeen(ids).catch(function () { /* tried again on the next load */ });
+  }
+
+  // The desk has hidden tabs, filters and a scrolling inbox. Loading a card
+  // there is not evidence that it has been seen.
+  function watchVisiblePostits() {
+    if (seenObserver) seenObserver.disconnect();
+    if (!D.desk || !window.IntersectionObserver || document.hidden) return;
+    if (document.querySelector('dialog[open]') && !($('dbDialog').open && listOpen)) return;
+    var root = $('dbDialog').open ? $('dbDialog') : $('dbNotes');
+    seenObserver = new IntersectionObserver(function (entries, observer) {
+      if (observer !== seenObserver || document.querySelector('dialog[open]') && root === $('dbNotes')) return;
+      var ids = new Set();
+      entries.forEach(function (entry) {
+        if (!entry.target.isConnected || entry.intersectionRatio < 0.5) return;
+        var button = entry.target.querySelector('[data-got]');
+        if (button) ids.add(button.dataset.got);
+      });
+      if (ids.size) markSeen(ids);
+    }, { threshold: 0.5 });
+    root.querySelectorAll('.is-postit').forEach(function (row) { seenObserver.observe(row); });
+  }
+  if (D.useDesk) {
+    D.watchVisiblePostits = watchVisiblePostits;
+    document.addEventListener('visibilitychange', watchVisiblePostits);
+    document.addEventListener('close', watchVisiblePostits, true);
   }
 
   function drawList() {
@@ -126,6 +154,7 @@
       list.length ? cards(list) : '<div class="db-clear is-some"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>Nothing new</div>',
       '<a class="db-btn" href="faculty-hub.html">Send a post-it from the staff hub</a>'), act);
     listOpen = true;
+    if (D.useDesk) watchVisiblePostits();
   }
   $('dbDialog').addEventListener('close', function () { listOpen = false; });
   $('dbBell').addEventListener('click', drawList);

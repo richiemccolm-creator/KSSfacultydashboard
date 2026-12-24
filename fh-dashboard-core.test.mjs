@@ -3,7 +3,9 @@
  * Run: node fh-dashboard-core.test.mjs
  */
 import assert from 'node:assert/strict';
+import console from 'node:console';
 import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import vm from 'node:vm';
 
 const context = { window: {} };
@@ -114,4 +116,84 @@ test('agendas and minutes', () => {
   assert.deepEqual(plain(C.agendaItems('• Results\n\n- Review time (30 min) quietly\nAdmin 5 mins')), [{ title: 'Results', minutes: 0 }, { title: 'Review time quietly', minutes: 30 }, { title: 'Admin 5 mins', minutes: 5 }]);
   assert.equal(C.minutesText({ title: 'DM 9', date: 'Today', items: [{ title: 'Results', notes: 'Good', actions: 'Print\nSend' }, { title: 'AOB' }] }), 'DM 9\nToday\n\n1. Results\nGood\nActions:\n- Print\n- Send\n\n2. AOB');
 });
+
+vm.runInNewContext(readFileSync(new URL('./fh-dashboard-week.js', import.meta.url), 'utf8'), context);
+const W = context.window.FHDashboardWeek;
+const mon = '2027-01-11', tue = '2027-01-12', wed = '2027-01-13', thu = '2027-01-14';
+const days = [
+  { iso: mon, live: true, mins: 613, periods: [{ p: 1, past: true }, { p: 2, to: 620 }, { p: 3, code: 'cover' }, { p: 4 }, { p: 5 }] },
+  { iso: tue, closed: 'In-service', periods: [{ p: 1 }] },
+  { iso: wed, periods: [{ p: 1, code: 'meeting' }, { p: 2 }, { p: 3 }] },
+  { iso: thu, periods: [{ p: 1 }] }
+];
+const slots = w => plain(w.proposals.map(p => [p.job.id, p.iso, p.p]));
+test('week: skip elapsed, short, teaching, cover, closed and occupied periods', () => {
+  const plan = { [mon]: { 4: ['x'] }, [thu]: { 1: ['y'] } };
+  const w = W.prepare(days, [{ id: 'x' }, { id: 'y' }, { id: 'z', status: 'completed' }, { id: 'a', dueDate: tue }], [], plan, mon);
+  assert.deepEqual(slots(w), [['a', mon, 5]]);
+  assert.equal(w.jobs.length, 1);
+  assert.deepEqual(plan[mon], { 4: ['x'] });
+});
+test('week: honour school work dates and deadlines, keep closed-day jobs in the queue', () => {
+  const w = W.prepare(days, [{ id: 'a', dueDate: tue }], [{ id: 'b', date: mon }, { id: 'c', date: tue }, { id: 'd', date: wed, completed: true }], { [mon]: { 4: ['x'] } }, mon);
+  assert.deepEqual(slots(w), [['sw:b', mon, 5]]);
+  assert.deepEqual(plain(w.waiting.map(j => j.id)), ['sw:c', 'a']);
+});
+test('week: a private holiday prevents suggestions without changing the school timetable', () => {
+  const holiday = { ...days[0], personalHoliday: true };
+  const w = W.prepare([holiday, days[2]], [{ id: 'a' }], [{ id: 'b', date: mon }], {}, mon);
+  assert.deepEqual(slots(w), [['a', wed, 2]]);
+  assert.equal(w.waiting[0].id, 'sw:b');
+  assert.equal(holiday.periods.length, 5);
+  assert.equal(holiday.closed, undefined);
+});
+test('week: late first, spread flexible work, avoid tasks already planned on a different week', () => {
+  const w = W.prepare(days, [{ id: 'a' }, { id: 'b' }, { id: 'c', dueDate: '2027-01-02' }, { id: 'd' }], [], { '2027-01-21': { 1: ['d'] } }, mon);
+  assert.deepEqual(slots(w), [['c', mon, 4], ['a', wed, 2], ['b', thu, 1]]);
+});
+test('week: refuse the entire stale plan, including a conflict on a second device', () => {
+  const picks = W.prepare(days, [{ id: 'a' }, { id: 'b' }], [], {}, mon).proposals;
+  for (const plan of [{ [wed]: { 2: ['someone-else'] } }, { [thu]: { 1: ['b'] } }]) {
+    const old = JSON.stringify(plan);
+    assert.throws(() => W.assign(plan, picks, mon, () => true), /Stale/);
+    assert.equal(JSON.stringify(plan), old);
+  }
+  assert.throws(() => W.assign({}, picks, mon, p => p.p !== 2), /Stale/);
+  assert.throws(() => W.assign({}, picks, tue, () => true), /Stale/);
+  assert.throws(() => W.assign({}, [picks[0], picks[0]], mon, () => true), /Stale/);
+});
+test('week: undo preserves unrelated changes, even in the same period', () => {
+  const picks = W.prepare(days, [{ id: 'a' }, { id: 'b' }], [], {}, mon).proposals;
+  const plan = {};
+  W.assign(plan, picks, mon, () => true);
+  plan[mon][4].push('x');
+  plan[wed][3] = ['y'];
+  W.undo(plan, picks);
+  assert.deepEqual(plain(plan), { [mon]: { 4: ['x'] }, [wed]: { 3: ['y'] } });
+});
+
+test('week: move work out of a cover slot, preserving other items on save and undo', () => {
+  const plan = { [mon]: { 3: ['a', 'other'] } };
+  const week = W.prepare(days, [{ id: 'a' }], [], plan, mon);
+  assert.equal(week.jobs.length, 0);
+  const move = [{ iso: wed, p: 2, job: week.planned[0] }];
+  W.assign(plan, move, mon, () => true);
+  assert.deepEqual(plain(plan[mon][3]), ['other']);
+  assert.deepEqual(plain(plan[wed][2]), ['a']);
+  plan[wed][2].push('new');
+  W.undo(plan, move);
+  assert.deepEqual(plain(plan[mon][3]), ['other', 'a']);
+  assert.deepEqual(plain(plan[wed][2]), ['new']);
+});
+test('week: a stale move cannot duplicate work already moved on another device', () => {
+  const plan = { [mon]: { 4: ['a'] } };
+  const move = [{ iso: wed, p: 2, job: W.prepare(days, [{ id: 'a' }], [], plan, mon).planned[0] }];
+  plan[mon][5] = ['a'];
+  assert.equal(W.prepare(days, [{ id: 'a' }], [], plan, mon).planned.length, 0);
+  assert.throws(() => W.assign(plan, move, mon, () => true), /Stale/);
+  delete plan[mon][4];
+  assert.throws(() => W.assign(plan, move, mon, () => true), /Stale/);
+  assert.deepEqual(plan, { [mon]: { 5: ['a'] } });
+});
+
 console.log(passed + ' passed');

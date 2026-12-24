@@ -49,8 +49,8 @@
 
   /* ---- Plan one free period ---- */
 
-  function openPlan(p) {
-    var d = D.myDay();
+  function openPlan(p, onDate) {
+    var d = D.myDay(onDate);
     var slot = d.periods[p - 1];
     var title = 'Period ' + p + ', ' + slot.start + ' to ' + slot.end;
     if (!D.data.store) { D.toast('Your day plan hasn’t loaded. Use Refresh to try again.'); return; }
@@ -65,8 +65,8 @@
           var it = D.planItem(id);
           return '<li><label><input type="checkbox" value="' + esc(id) + '" data-fk="pick-' + esc(id) + '"' + (chosen.indexOf(id) !== -1 ? ' checked' : '') + '><span' + (it.done ? ' class="is-done"' : '') + '>' + esc(it.title) + '</span>' + (id.indexOf('sw:') === 0 ? '<small>School work</small>' : '') + '</label></li>';
         }).join('') + '</ul>' : '<p class="db-note">No open tasks. Add one above.</p>');
-      openDialog(frame(title, 'Tick what you want to get done in it.', body,
-        '<button type="button" class="db-btn" data-start' + (chosen.length ? '' : ' disabled') + '>Start focus</button><button type="button" class="db-btn db-btn-primary" data-close>Done</button>'),
+      openDialog(frame(title, (onDate ? D.longDate(d.date) + '. ' : '') + 'Tick what you want to get done in it.', body,
+        (onDate && !d.live ? '' : '<button type="button" class="db-btn" data-start' + (chosen.length ? '' : ' disabled') + '>Start focus</button>') + '<button type="button" class="db-btn db-btn-primary" data-close>Done</button>'),
       function (e) {
         if (!e.target.closest('[data-start]')) return;
         var first = chosen.filter(function (id) { return !D.planItem(id).done; })[0] || chosen[0];
@@ -74,10 +74,24 @@
         focusOn(first);
       });
     }
+    // Apply one tick to the latest plan, keeping any other tasks a second
+    // device may have placed in this period while the picker was open.
+    function toggleItem(id, checked) {
+      return D.changeStore(function (st) {
+        var day = st.plan[d.iso] = st.plan[d.iso] || {};
+        var items = (day[p] || []).slice();
+        var i = items.indexOf(id);
+        if (checked && i < 0) items.push(id);
+        if (!checked && i >= 0) items.splice(i, 1);
+        if (items.length) day[p] = items;
+        else delete day[p];
+      });
+    }
     dialog.onchange = function (e) {
       if (e.target.type !== 'checkbox') return;
-      var picked = Array.prototype.map.call(dialog.querySelectorAll('.db-choose input:checked'), function (b) { return b.value; });
-      D.setPlan(d.iso, p, picked).then(function () { if (dialog.open) draw(); });
+      var item = e.target;
+      dialog.querySelectorAll('.db-choose input').forEach(function (el) { el.disabled = true; });
+      toggleItem(item.value, item.checked).then(function () { if (dialog.open && item.isConnected) draw(); });
     };
     dialog.onsubmit = function (e) {
       e.preventDefault();
@@ -91,8 +105,8 @@
         if (!ok) return null;
         box.value = '';
         var made = D.data.allTasks.filter(function (t) { return !before[t.id]; })[0];
-        return made && D.setPlan(d.iso, p, (D.planFor(d.iso)[p] || []).concat(made.id));
-      }).then(function () { if (dialog.open) draw(); });
+        return made && toggleItem(made.id, true);
+      }).then(function () { if (dialog.open && box.isConnected) draw(); });
     };
     draw();
   }
@@ -428,7 +442,10 @@
     return [
       { label: 'Arrange cover', more: 'absent sick off', hint: 'Tool', run: function () { openCover(); } },
       { label: 'Write the weekly briefing', more: 'email staff update bulletin', hint: 'Tool', run: openBriefing },
-      { label: 'Suggest a plan for my free periods', more: 'day organise', hint: 'Tool', run: function () { D.suggestDay(); $('dbNow').scrollIntoView({ block: 'center' }); } },
+      { label: 'Suggest a plan for my free periods', more: 'day organise', hint: 'Tool', run: function () {
+        if (D.desk) D.desk.suggestToday();
+        else { D.suggestDay(); $('dbNow').scrollIntoView({ block: 'center' }); }
+      } },
       { label: 'Start a focus timer', more: 'concentrate', hint: 'Tool', run: function () { focusOn(null); } },
       { label: 'New announcement', more: 'post write staff notes', hint: 'Tool', run: function () { D.openAnnNotes(); } },
       { label: remind ? 'Turn off bell reminders' : 'Turn on bell reminders', more: 'notifications alerts class', hint: 'Setting', run: function () { setReminders(!remind); } },
@@ -558,6 +575,7 @@
   D.keep = keep;
   D.kept = kept;
   D.openPerson = openPerson;
+  D.openClass = openClass;
   D.focusOn = focusOn;
   D.notify = notify;
   if (D.cover) D.renderBoard();

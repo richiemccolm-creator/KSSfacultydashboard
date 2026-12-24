@@ -219,12 +219,12 @@
   function planFor(iso) { return (data.store && data.store.plan && data.store.plan[iso]) || {}; }
 
   /* My day, or the next school day once today's last bell has gone. */
-  function myDay() {
+  function myDay(onDate) {
     var FT = window.FacultyTimetableData;
     var me = FT && FT.getStaffByName(FT.FACULTY_HEAD_NAME);
     if (!me) return null;
     var now = new Date();
-    var date = boardDate(true);
+    var date = onDate || boardDate(true);
     var iso = ymd(date);
     var day = FT.dayNameFromDate(date);
     var times = FT.periodTimesForDay(day) || {};
@@ -242,7 +242,7 @@
         subj: kind === 'free' ? 'free' : kind === 'meeting' ? 'other' : FT.inferSubject(code, me.department),
         items: (plan[p] || []).map(planItem).filter(Boolean)
       };
-      slot.past = live && mins >= slot.to;
+      slot.past = iso < ymd(now) || (live && mins >= slot.to);
       if (live && mins >= slot.from && mins < slot.to) out.nowP = p;
       if (live && !out.nextP && mins < slot.from) out.nextP = p;
       out.periods.push(slot);
@@ -254,6 +254,7 @@
   function renderNow() {
     var d = myDay();
     if (!d) { $('dbNow').hidden = true; return; }
+    var desk = window.FHDash && window.FHDash.desk;
     var FT = window.FacultyTimetableData;
     var now = new Date();
     var at = function (p) { return d.periods[p - 1]; };
@@ -285,6 +286,15 @@
       title = closedReason(now) || (now.getDay() === 0 || now.getDay() === 6 ? 'Weekend' : 'Finished for today');
       line = 'Showing ' + longDate(d.date);
     }
+    if (desk && d.live) {
+      var nextBusy = d.periods.find(function (s) {
+        return s.from > d.mins && (s.code || s.items.some(function (it) { return !it.done; }));
+      });
+      if (nextBusy) {
+        after = 'Next at ' + nextBusy.start + ' · ' + (nextBusy.code || doing(nextBusy));
+      } else if (d.nextP) after = 'Free until ' + d.periods[d.periods.length - 1].end;
+      if (d.nowP) line = 'Until ' + at(d.nowP).end;
+    }
 
     var first = d.periods[0].from;
     var span = d.periods[d.periods.length - 1].to - first;
@@ -293,11 +303,26 @@
       var cls = 'db-slot s-' + s.subj + (s.p === d.nowP ? ' is-now' : '') + (s.past ? ' is-past' : '');
       var pos = 'left:' + pct(s.from) + ';width:' + ((s.to - s.from) / span * 100).toFixed(3) + '%';
       var top = '<span class="db-slot-top"><b>P' + s.p + '</b> ' + esc(s.start) + '</span>';
-      if (s.code) return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '><div class="' + cls + '">' + top + '<strong>' + esc(s.code) + '</strong>' + (s.covering ? '<span>Cover</span>' : '') + '</div></li>';
-      return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '><button type="button" class="' + cls + '" data-plan="' + s.p + '" data-fk="plan-' + s.p + '" aria-label="' +
+      if (s.code) {
+        if (desk && s.code === 'PT meeting') return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '>' +
+          '<a href="' + desk.ptLink(d.iso) + '" class="' + cls + '" data-fk="pt-' + s.p + '" title="Open my private PT meeting notes">' +
+          top + '<strong>PT meeting</strong></a></li>';
+        var lesson = desk && FT.slotKind(s.code) === 'teaching';
+        return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '>' +
+          (lesson ? '<button type="button" data-class="' + esc(s.code) + '" data-fk="class-' + s.p + '" class="' + cls + '">' : '<div class="' + cls + '">') +
+          top + '<strong>' + esc(s.code) + '</strong>' + (s.covering ? '<span>Cover</span>' : '') + (lesson ? '</button>' : '</div>') + '</li>';
+      }
+      var details = s.items.map(function (item) { return item.title; }).join(', ');
+      var shownItems = s.items.slice(0, 2);
+      if (desk && s.items.length > 1) {
+        var first = s.items.find(function (item) { return !item.done; }) || s.items[0];
+        shownItems = [first];
+        top += '<b class="ds-extra">+' + (s.items.length - 1) + '</b>';
+      }
+      return '<li style="' + pos + '"' + (s.p === d.nowP ? ' aria-current="true"' : '') + '><button type="button" class="' + cls + '"' + (desk && s.past ? ' disabled' : '') + (desk && details ? ' title="' + esc(details) + '"' : '') + ' data-plan="' + s.p + '" data-fk="plan-' + s.p + '" aria-label="' +
         esc('Period ' + s.p + ', free' + (s.items.length ? ', planned: ' + s.items.map(function (i) { return i.title + (i.done ? ' (done)' : ''); }).join(', ') : '') + '. Plan this period') + '">' + top +
-        (s.items.length ? s.items.slice(0, 2).map(function (i) { return '<span class="db-slot-item' + (i.done ? ' is-done' : '') + '">' + esc(i.title) + '</span>'; }).join('') + (s.items.length > 2 ? '<span>+' + (s.items.length - 2) + ' more</span>' : '')
-          : '<strong>Free</strong><span class="db-slot-add">Plan it</span>') + '</button></li>';
+        (s.items.length ? shownItems.map(function (i) { return '<span class="db-slot-item' + (i.done ? ' is-done' : '') + '">' + esc(i.title) + '</span>'; }).join('') + (!desk && s.items.length > 2 ? '<span>+' + (s.items.length - 2) + ' more</span>' : '')
+          : '<strong>Free</strong>' + (desk && s.past ? '' : '<span class="db-slot-add">Plan it</span>')) + '</button></li>';
     }).join('');
     var left = d.free.filter(function (s) { return !s.past; });
     var mins = left.reduce(function (n, s) { return n + s.to - Math.max(s.from, d.live ? d.mins : 0); }, 0);
@@ -306,7 +331,14 @@
     var done = planned.filter(function (i) { return i.done; }).length;
     var summary = (left.length ? plural(left.length, 'free period') + (d.live ? ' left' : '') + ', ' + mins + ' minutes' : d.live ? 'No free periods left today' : 'No free periods') +
       (planned.length ? '. ' + done + ' of ' + planned.length + ' planned ' + (planned.length === 1 ? 'job' : 'jobs') + ' done' : '') + '.';
+    if (desk && planned.length) {
+      var spare = left.reduce(function (n, s) { return n + (s.items.length ? 0 : s.to - Math.max(s.from, d.live ? d.mins : 0)); }, 0);
+      summary = (spare ? plural(spare, 'minute') + ' unplanned' : 'No unplanned time left') +
+        ' · ' + done + ' of ' + planned.length + ' planned ' + (planned.length === 1 ? 'job' : 'jobs') + ' done';
+    }
     var showHead = d.live && d.mins >= first && d.mins <= first + span;
+    var oldStrip = $('dbNow').querySelector('.db-track ol');
+    var keepOffset = desk && oldStrip && oldStrip.dataset.period === String(d.nowP) ? oldStrip.scrollLeft : null;
     paint($('dbNow'), '<div class="db-now"><div class="db-big">' + big + '<small>' + unit + '</small></div>' +
       '<div class="db-now-text"><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (after ? '<p>' + esc(after) + '</p>' : '') + '</div></div>' +
       '<div class="db-hours"><div class="db-line-head"><h2>' + (d.live ? 'My day' : 'My ' + esc(d.day)) + '</h2><p>' + esc(summary) + '</p>' +
@@ -314,6 +346,7 @@
       (window.FHDash ? window.FHDash.dayButton(d) : '') + '</span></div>' +
       '<div class="db-track"><div class="db-ruler" aria-hidden="true" style="--n:' + span / 5 + '"></div><ol>' + blocks + '</ol>' +
       (showHead ? '<div class="db-playhead" aria-hidden="true" style="left:' + pct(d.mins) + '"><span>' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</span></div>' : '') + '</div></div>');
+    if (desk) desk.drawDay(d, keepOffset);
     if (window.FHDash) window.FHDash.tick(d);
   }
 
@@ -373,6 +406,7 @@
       html += tile(href('fh_procurement.html'), word(data.budgets === undefined ? '…' : data.budgets === null ? '?' : 'None'), 'Budget left', data.budgets === null ? 'Budgets did not load' : 'No budgets set');
     }
     $('dbTiles').innerHTML = html;
+    if (window.FHDash && window.FHDash.desk) window.FHDash.desk.tileIcons();
   }
 
   /* ---- Faculty board ---- */
@@ -450,8 +484,12 @@
         var kind = FT.slotKind(code);
         var subj = kind === 'free' ? 'free' : kind === 'meeting' ? 'other' : FT.inferSubject(code, r.department);
         var past = live && times[q] && mins >= minutesOf(times[q].end);
+        var text = esc(code) || (cover || away ? '' : 'Free');
+        if (window.FHDash && window.FHDash.desk && kind === 'teaching') {
+          text = '<button type="button" data-class="' + esc(code) + '" data-fk="cell-' + esc(r.short) + '-' + q + '" aria-label="' + esc(code + ', period ' + q + ', see class timetable') + '">' + text + '</button>';
+        }
         cells += '<td class="s-' + subj + (q === nowP ? ' is-now' : q === shown ? ' is-picked' : '') + (past ? ' is-past' : '') + (given ? ' is-given' : '') + '" title="' +
-          esc((r.name || 'Cover') + ', period ' + q + ': ' + (given ? 'covering ' : '') + (code || (cover ? 'no cover' : away ? 'absent' : 'free')) + (code && r.room ? ', ' + r.room : '')) + '">' + (esc(code) || (cover || away ? '' : 'Free')) + '</td>';
+          esc((r.name || 'Cover') + ', period ' + q + ': ' + (given ? 'covering ' : '') + (code || (cover ? 'no cover' : away ? 'absent' : 'free')) + (code && r.room ? ', ' + r.room : '')) + '">' + text + '</td>';
       }
       return '<tr class="' + (cover ? 'is-cover' : r.name === FT.FACULTY_HEAD_NAME ? 'is-me' : '') + (away && !cover ? ' is-away' : '') + '"><th scope="row">' +
         (cover ? esc(r.short) : '<button type="button" data-person="' + esc(r.name) + '" data-fk="who-' + esc(r.name) + '" title="See ' + esc(r.short) + '’s week">' + esc(r.short) + '</button>') +
@@ -463,6 +501,7 @@
     $('dbBoardFoot').innerHTML = '<b>Free in period ' + shown + '</b>' +
       (free.length ? free.map(function (s) { return '<span class="db-free">' + esc(s.short) + '</span>'; }).join('') : '<span>Nobody</span>') +
       '<span class="db-legend" aria-hidden="true"><span class="s-drama">Drama</span><span class="s-art">Art</span><span class="s-photography">Photography</span><span class="s-other">Other</span></span>';
+    if (window.FHDash && window.FHDash.desk) window.FHDash.desk.boardReady();
   }
 
   /* ---- Needs your attention ---- */
@@ -790,7 +829,7 @@
       return true;
     }).catch(function (err) {
       if (err && err.code === 'conflict' && !retried) return changeStore(fn, true);
-      toast('That didn’t save. Try again.');
+      toast(err && err.planMessage || 'That didn’t save. Try again.');
       return false;
     });
   }
@@ -812,6 +851,7 @@
 
   // On a phone the board scrolls sideways; start at the period that is on now.
   function revealNow() {
+    if (window.FHDash && window.FHDash.desk) return window.FHDash.desk.positionMobile();
     var now = $('dbBoard').querySelector('th.is-now');
     var box = $('dbBoard');
     if (now && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, now.offsetLeft - 104);
@@ -901,7 +941,7 @@
   $('dbBoard').addEventListener('click', function (e) {
     var who = e.target.closest('[data-person]');
     if (who) { window.FHDash.openPerson(who.getAttribute('data-person')); return; }
-    var b = e.target.closest('[data-period]');
+    var b = e.target.closest('button[data-period]');
     if (!b) return;
     pickedPeriod = Number(b.getAttribute('data-period'));
     var left = $('dbBoard').scrollLeft;
@@ -980,7 +1020,7 @@
   $('dbNow').addEventListener('drop', function (e) {
     var slot = e.target.closest('[data-plan]');
     var id = e.dataTransfer.getData('text/x-task');
-    if (!slot || !id) return;
+    if (!slot || !id || slot.disabled) return;
     e.preventDefault();
     var p = slot.getAttribute('data-plan');
     var iso = myDay().iso;
@@ -996,7 +1036,10 @@
     var ritual = e.target.closest('[data-ritual]');
     if (ritual) window.FHDash.openRitual(ritual.getAttribute('data-ritual'));
     else if (slot) window.FHDash.openPlan(Number(slot.getAttribute('data-plan')));
-    else if (e.target.closest('[data-suggest]')) suggestDay();
+    else if (e.target.closest('[data-suggest]')) {
+      if (window.FHDash.desk) window.FHDash.desk.suggestToday();
+      else suggestDay();
+    }
   });
   function suggestDay() {
     var idle = Promise.resolve(false);
@@ -1084,8 +1127,9 @@
     renderNow();
     if (!$('dbDays').contains(document.activeElement)) {
       var left = $('dbBoard').scrollLeft;
+      var previous = $('dbBoard').dataset.visiblePeriod;
       renderBoard();
-      $('dbBoard').scrollLeft = left;
+      if (previous === $('dbBoard').dataset.visiblePeriod) $('dbBoard').scrollLeft = left;
     }
     if (lastLoad && Date.now() - lastLoad > RELOAD_MS) load();
   }
@@ -1131,6 +1175,7 @@
   window.addEventListener('schoolwork-change', function () { renderNow(); });
 
   window.FHDash = {
+    useDesk: new URLSearchParams(location.search).get('view') !== 'classic',
     data: data, cover: null, days: DAY_NAMES,
     esc: esc, paint: paint, toast: toast, plural: plural, ymd: ymd, parseYmd: parseYmd, addDays: addDays, mondayOf: mondayOf, minutesOf: minutesOf,
     longDate: longDate, shortDate: shortDate, dayLabel: dayLabel, safe: safe,
