@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-GB">
-<!-- Tracking & Monitoring for all staff: opens the Excel trackers kept in Glow, and Senior Phase.
+<!-- Tracking & Monitoring for all staff: opens the Excel trackers kept in Glow, and Senior Phase online.
      Links live in the tracker_links table, never in this file: the repository is public. Admins edit them here.
      The earlier online tracking home is tracking_monitoring_online.html, opened from Leadership. -->
 <head>
@@ -41,12 +41,14 @@ main{max-width:1180px;margin:0 auto;padding:2.25rem 1.5rem 3.5rem}
 .btn--fill:hover{background:var(--navy-600);border-color:var(--navy-600)}
 
 /* tracker covers */
-.covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem}
-.cover{--c:var(--navy-700);--d:var(--navy-800);position:relative;display:flex;flex-direction:column;background:#fff;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-sm);transition:box-shadow var(--t-slow) var(--ease)}
+.covers{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.25rem}
+.cover{grid-column:span 2;--c:var(--navy-700);--d:var(--navy-800);position:relative;display:flex;flex-direction:column;background:#fff;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-sm);transition:box-shadow var(--t-slow) var(--ease)}
 .cover--drama{--c:var(--drama-600);--d:#234d96}
 .cover--art{--c:var(--art-600);--d:#954516}
 .cover--photo{--c:var(--photo-600);--d:#5a34ad}
 .cover--senior{--c:#0f766e;--d:#0b5a54}
+.cover--creative{--c:#be185d;--d:#9d174d}
+.cover:nth-child(n+4){grid-column:span 3}
 .cover-top{position:relative;height:226px;padding:1.25rem 1.35rem 0;background:var(--c);color:#fff;overflow:hidden}
 .cover-top h2{font-size:1.55rem;letter-spacing:-.03em}
 .cover-top p{margin-top:.15rem;font-size:var(--fs-base);font-weight:500}
@@ -111,10 +113,10 @@ details[open] summary .ti:last-child{transform:rotate(180deg)}
 details ol{margin:0;padding:0 1.35rem 1.35rem 4.9rem;color:var(--ink-700);max-width:75ch}
 details li{margin-bottom:.45rem;padding-left:.25rem}
 
-@media (max-width:1100px){.covers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){.covers{grid-template-columns:repeat(2,minmax(0,1fr))}.cover,.cover:nth-child(n+4){grid-column:auto}.cover:last-child{grid-column:1/-1}}
 @media (max-width:660px){
   main{padding:1.5rem 1rem calc(2.5rem + env(safe-area-inset-bottom,0px))}
-  .covers{grid-template-columns:1fr}.cover-top{height:188px}
+  .covers{grid-template-columns:minmax(0,1fr)}.cover-top{height:188px}
   .field{grid-template-columns:1fr}.err{grid-column:1}.acts{padding-left:0}.acts .btn{flex:1}.head .btn{width:100%}
   details ol{padding-left:2.6rem}
 }
@@ -158,7 +160,8 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
     { id: 'drama', name: 'Drama', who: 'S1 to S3', icon: 'masks-theater', text: 'Scores for all six tracking points, with notes, pupil profiles and an at-risk list.', rows: ['332443', '223332', '444334', '312222', '333443'] },
     { id: 'art', name: 'Art & Design', who: 'S1 to S3', icon: 'palette', text: 'Scores for all six tracking points, with notes, pupil profiles and an at-risk list.', rows: ['443344', '333233', '233433', '444443', '221232'] },
     { id: 'photo', name: 'Photography', who: 'NPA Photography and Art & Design', icon: 'camera', text: 'Task progress for each unit, with due dates, pupil records and who is falling behind.', rows: ['xxxxo0', 'xxo000', 'xxxxxx', 'xo0000', 'xxxo00'] },
-    { id: 'senior', name: 'Senior Phase', who: 'S4 to S6, all courses', icon: 'school', text: 'Working grades, targets and prelim marks, with an overview of every class and pupil profiles.', rows: ['443443', '332334', '444344', '212232', '334433'] }
+    { id: 'senior', name: 'Senior Phase', who: 'S4 to S6, all courses', icon: 'school', text: 'Working grades, targets and prelim marks, with an overview of every class and pupil profiles.', rows: ['443443', '332334', '444344', '212232', '334433'] },
+    { id: 'creative', name: 'Creative Industries', who: 'National 5, all four units', icon: 'bulb', text: 'Evidence for every unit, with checks, sign-off and a record to print for each pupil.', rows: ['AAAAAA', 'AADAAT', 'ADDT00', 'AAAAAD', 'ANA000'] }
   ];
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -168,7 +171,7 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
   var old = read(), S = { admin: false, session: '', links: {} }, draft = old.links && Object.keys(old.links).length ? old : null;
   function forget() { draft = null; try { localStorage.removeItem(KEY); } catch (_) { /* offered again next time */ } }
   function fetchLinks() {
-    return window.supabase.from('tracker_links').select('session, drama_url, art_url, photo_url, senior_url').eq('id', 'current').maybeSingle().then(function (r) {
+    return window.supabase.from('tracker_links').select('session, drama_url, art_url, photo_url, senior_url, creative_url').eq('id', 'current').maybeSingle().then(function (r) {
       if (r.error) throw r.error; var d = r.data; if (!d) return; forget(); S.session = d.session; S.links = {}; T.forEach(function (t) { if (d[t.id + '_url']) S.links[t.id] = d[t.id + '_url']; });
     });
   }
@@ -185,7 +188,7 @@ details li{margin-bottom:.45rem;padding-left:.25rem}
     for (i = 0; i < 6; i++) bar.append(el('i')); for (i = 0; i < 7; i++) g.append(el('b'));
     t.rows.forEach(function (r, n) {
       var u = el('u'); u.style.width = [78, 62, 86, 70, 58][n] + '%'; g.append(u);
-      r.split('').forEach(function (c) { var x = el('s', { x: 's3', o: 's2', 0: 's0' }[c] || 's' + c, /[1-4]/.test(c) ? c : ''); if (c === 'x') x.append(icon('check')); if (c === 'o') x.append(icon('circle-half-2')); g.append(x); });
+      r.split('').forEach(function (c) { var x = el('s', { x: 's3', o: 's2', 0: 's0', A: 's3', D: 's2', T: 's4', N: 's1' }[c] || 's' + c, /[1-4ADTN]/.test(c) ? c : ''); if (c === 'x') x.append(icon('check')); if (c === 'o') x.append(icon('circle-half-2')); g.append(x); });
     });
     s.append(bar, g); return s;
   }
