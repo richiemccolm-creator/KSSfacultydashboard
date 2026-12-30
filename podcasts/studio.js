@@ -12,8 +12,24 @@ export const esc = (value) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const art = (e) =>
-  `<img referrerpolicy="no-referrer" alt="" src="${esc(safe(e.art, true))}">`;
+// Match by publisher URL so edits to a cover always take precedence.
+const bundledCovers = new Map();
+export function art(e) {
+  const source = safe(e.art, true);
+  const local = bundledCovers.get(source);
+  return `<img referrerpolicy="no-referrer" alt="" src="${esc(local || source)}" data-cover-source="${esc(source)}">`;
+}
+function recoverCover(event) {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.dataset.coverSource)
+    return;
+  if (image.src !== image.dataset.coverSource) {
+    image.src = image.dataset.coverSource;
+  } else {
+    // Keep the adjacent episode title visible without a broken-image icon.
+    image.remove();
+  }
+}
 const link = (e) =>
   `<a href="${esc(safe(e.source))}" target="_blank" rel="noopener noreferrer">Publisher ↗</a>`;
 const paths = {
@@ -462,6 +478,9 @@ window.addEventListener("message", (ev) => {
     ev.data.state === "ready" ? "" : "Player unavailable";
 });
 const home = document.querySelector("#home-podcasts");
+for (const target of [root, bar, home]) {
+  target.addEventListener("error", recoverCover, true);
+}
 let catalogueRequest, requestedEpisode;
 function catalogue() {
   // Home only reads the shared catalogue. Personal records load inside Studio.
@@ -471,6 +490,17 @@ function catalogue() {
   ])
     .then(([seed, overrides]) => {
       if (overrides.error) throw overrides.error;
+      for (const episode of seed) {
+        if (
+          episode.coverFile &&
+          /^studio-\d+\.(jpg|png)$/.test(episode.coverFile)
+        ) {
+          bundledCovers.set(
+            safe(episode.art, true),
+            "podcasts/covers/" + episode.coverFile,
+          );
+        }
+      }
       const rows = new Map(seed.map((e) => [e.id, e]));
       overrides.data.forEach(({ id, episode }) =>
         rows.set(id, { ...episode, id }),

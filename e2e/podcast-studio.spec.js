@@ -42,11 +42,19 @@ test("Podcast Studio keeps the player mounted and separates personal records", a
     waitUntil: "domcontentloaded",
   });
   const widget = page.locator("#home-podcasts");
+  // All external image hosts are blocked by this test.
+  const loaded = (images) =>
+    images.evaluateAll(
+      (nodes) => nodes.filter((img) => img.naturalWidth > 0).length,
+    );
+  await expect.poll(() => loaded(widget.locator("img"))).toBe(1);
   await widget.locator(".pod-next").click();
   await widget.locator(".pod-open").click();
   await expect(studio.locator("h1")).toHaveText("Powering Up Pedagogy");
   await studio.locator("[data-id=studio-1]").click();
   await expect(studio.locator(".row")).toHaveCount(10);
+  await expect.poll(() => loaded(studio.locator(".row img"))).toBe(10);
+  await expect.poll(() => loaded(studio.locator("main img"))).toBe(1);
   const reflection = studio.locator("[name=reflection]");
   await reflection.fill("Test reflection A");
   await studio.locator("[name=minutes]").fill("12");

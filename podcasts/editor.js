@@ -1,5 +1,5 @@
 import { provider, safe } from "./urls.js";
-import { esc } from "./studio.js";
+import { art, esc } from "./studio.js";
 const labels = {
   title: "Episode title",
   show: "Show / provider",
@@ -87,7 +87,7 @@ export function edit(dialog, episodes, selected, publish) {
         const p = provider(e.embed);
         safe(e.art, true);
         safe(e.source);
-        preview.innerHTML = `<div class="hero"><img alt="" referrerpolicy="no-referrer" src="${esc(e.art)}"><div><h2>${esc(e.title)}</h2>${esc(e.show)} · ${esc(e.duration)}<small>${esc(e.guest)}</small></div></div><p>${esc(e.tags.join(" · "))}</p><p>${esc(e.focus)}</p><p>${esc(e.synopsis)}</p>${[...e.ideas, ...e.questions, ...e.quiz].map((t) => "<p>" + esc(t) + "</p>").join("")}<iframe title="${p.name} preview" referrerpolicy="no-referrer" height="${p.height}" src="podcasts/player.html#${encodeURIComponent(e.embed)}"></iframe><button class="primary">${e.archived ? "Save to archive" : "Publish to library"}</button>`;
+        preview.innerHTML = `<div class="hero">${art(e)}<div><h2>${esc(e.title)}</h2>${esc(e.show)} · ${esc(e.duration)}<small>${esc(e.guest)}</small></div></div><p>${esc(e.tags.join(" · "))}</p><p>${esc(e.focus)}</p><p>${esc(e.synopsis)}</p>${[...e.ideas, ...e.questions, ...e.quiz].map((t) => "<p>" + esc(t) + "</p>").join("")}<iframe title="${p.name} preview" referrerpolicy="no-referrer" height="${p.height}" src="podcasts/player.html#${encodeURIComponent(e.embed)}"></iframe><button class="primary">${e.archived ? "Save to archive" : "Publish to library"}</button>`;
         const button = preview.querySelector("button");
         button.onclick = async () => {
           button.disabled = true;
