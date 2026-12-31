@@ -574,6 +574,7 @@
     },
 
     getSlotsForClassOnDate: function(className, dateStr) {
+      if (window.schoolClosureOn && window.schoolClosureOn(dateStr)) return [];
       var dayName = weekdayNameFromDateStr(dateStr);
       var want = String(className || '').trim().toLowerCase();
       if (!dayName || !want) return [];

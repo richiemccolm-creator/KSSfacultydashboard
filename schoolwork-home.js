@@ -27,8 +27,8 @@
   var DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var TERMS = [
-    { name: 'Term 1', start: '2026-08-17', end: '2026-10-09' },
-    { name: 'Term 2', start: '2026-10-26', end: '2026-12-18' },
+    { name: 'Term 1', start: '2026-08-10', end: '2026-10-09' },
+    { name: 'Term 2', start: '2026-10-19', end: '2026-12-18' },
     { name: 'Term 3', start: '2027-01-05', end: '2027-04-02' },
     { name: 'Term 4', start: '2027-04-19', end: '2027-06-25' }
   ];
@@ -76,8 +76,8 @@
   function termLabel(monday) {
     var m = iso(monday);
     for (var i = 0; i < TERMS.length; i++) {
-      if (m >= TERMS[i].start && m <= TERMS[i].end) {
-        var week = Math.floor((monday - schoolMonday(parse(TERMS[i].start))) / (7 * 86400000)) + 1;
+      if (m >= iso(schoolMonday(parse(TERMS[i].start))) && m <= TERMS[i].end) {
+        var week = Math.round((monday - schoolMonday(parse(TERMS[i].start))) / (7 * 86400000)) + 1;
         return TERMS[i].name + ' · Week ' + week;
       }
     }
@@ -85,12 +85,15 @@
   }
 
   function holidayOn(dayIso) {
+    var closure = window.schoolClosureOn && window.schoolClosureOn(dayIso);
+    if (closure) return closure.title.replace(/^Holiday – /, '');
     var events = read('academicCalendarEvents', null);
     if (!Array.isArray(events) || !events.length) events = window.ACADEMIC_CALENDAR_DEFAULT_EVENTS || [];
     for (var i = 0; i < events.length; i++) {
       var ev = events[i];
       if (!ev || String(ev.date || '').slice(0, 10) !== dayIso) continue;
       var title = String(ev.title || '');
+      if (ev.category === 'inset') return title;
       if (String(ev.category || '').toLowerCase() === 'holiday' || /^holiday\b/i.test(title)) {
         return title.replace(/^holiday\s*[–\-:·]?\s*/i, '').trim() || 'Holiday';
       }

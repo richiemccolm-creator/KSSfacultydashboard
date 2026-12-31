@@ -527,6 +527,7 @@ body.embed-mode .embed-back-bar { display: flex; }
   .cal-event { font-size: 8px; }
 }
 </style>
+<script src="academic-calendar-defaults.js"></script>
 </head>
 <body>
 
@@ -673,10 +674,10 @@ const EVENTS = [
   { date: '2027-02-26', dateLabel: 'By 26 Feb 2027', tags: ['teacher','practical'], card: 'teacher-c', title: 'Candidate SCNs submitted to SQA for performance', desc: 'Ensure all candidate Scottish Candidate Numbers are registered for the performance component with SQA. Visiting assessor requires role-specific mark sheets for each candidate. Check SQA Connect for updated requirements.' },
   { phase: 'Phase 8 — Performance Exams · March 2027', date: '2027-03-01', dateLabel: 'By 1 Mar 2027', tags: ['pupil','practical'], card: 'info', title: 'Designer model & all production documentation complete', desc: 'Scale model set fully constructed. All planning documents for two additional production roles (e.g. lighting plan, costume renderings, sound cue list) complete and organised. Presented to visiting assessor — must demonstrate a coherent concept for the chosen play.' },
   { date: '2027-03-01', dateLabel: '1–12 Mar 2027', tags: ['sqa','practical'], card: 'urgent', title: 'PERFORMANCE EXAMS — SQA visiting assessor', desc: 'All performance roles assessed by SQA visiting assessor (50 marks). Actors: interactive scene + monologue — audience required. Directors: 35-min directed rehearsal — assessor selects ~3 consecutive pages on the day. Designers: scale model + 2 additional production role plans. Teacher must not assist candidates during assessed sessions.' },
-  { phase: 'Phase 9 — Final Submissions · March–April 2027', date: '2027-03-26', dateLabel: '26 Mar 2027', tags: ['pupil','theory'], card: 'urgent', title: 'DISSERTATION — final printed copy to teacher', desc: 'Final dissertation submitted to teacher. Must be: on the SQA approved template, word count included and within limits, SCN on every page (name must NOT appear in body), double-sided, stapled top-left. Bibliography correctly formatted. Visual evidence included and labelled. No further changes permitted after this date.' },
+  { phase: 'Phase 9 — Final Submissions · March–April 2027', date: '2027-03-26', dateLabel: '26 Mar 2027 · Good Friday — confirm hand-in date', tags: ['pupil','theory'], card: 'urgent', title: 'DISSERTATION — final printed copy to teacher', desc: 'Final dissertation submitted to teacher. Must be: on the SQA approved template, word count included and within limits, SCN on every page (name must NOT appear in body), double-sided, stapled top-left. Bibliography correctly formatted. Visual evidence included and labelled. No further changes permitted after this date.' },
   { date: '2027-04-02', dateLabel: 'By 2 Apr 2027', tags: ['teacher','theory'], card: 'teacher-c', title: 'DISSERTATION — all copies packaged for SQA uplift', desc: 'Final pre-uplift checks: word count confirmed, SCN on every page, SQA flyleaf complete (including candidate welfare and declaration sections), double-sided, stapled. No candidate name in the body. Package securely for uplift. Last teacher action before Easter.' },
   { date: '2027-04-02', dateLabel: '~2 Apr 2027', tags: ['sqa','theory'], card: 'urgent', title: 'ASSIGNMENT uplift to SQA', desc: 'Scripts collected by SQA courier. Confirm exact date when published for 2026–27. Based on prior years this may fall just before Easter. Ensure all scripts are secured and ready in advance.' },
-  { date: '2027-04-05', dateLabel: '5–16 Apr 2027', tags: ['holiday'], card: 'holiday-c', title: 'Easter Holiday — course ends', desc: 'All course submissions complete before this break. Dissertation and assignment with SQA. Performance marked. No further course sessions.' },
+  { date: '2027-04-05', dateLabel: '5–16 Apr 2027', tags: ['holiday'], card: 'holiday-c', title: 'Spring Break — course ends', desc: 'All course submissions complete before this break. Dissertation and assignment with SQA. Performance marked. No further course sessions.' },
   { date: '2027-05-11', dateLabel: '~May 2027', tags: ['sqa','theory'], card: 'urgent', title: 'DISSERTATION uplift to SQA', desc: 'Based on prior years (e.g. 11 May 2023). Date confirmed by SQA each session. Dissertations must be ready and packaged. Centre coordinator responsible — teacher hands over all materials well in advance.' }
 ];
 
@@ -772,17 +773,12 @@ function calNext() {
   renderCal();
 }
 
-const HOLIDAYS = [
-  ['2026-09-25','2026-09-28'],
-  ['2026-10-12','2026-10-16'],
-  ['2026-12-21','2027-01-04'],
-  ['2027-02-15','2027-02-17'],
-  ['2027-04-05','2027-04-16']
-];
+const HOLIDAYS = new Set(window.ACADEMIC_CALENDAR_DEFAULT_EVENTS
+  .filter(e => ['holiday','inset'].includes(e.category)).map(e => e.date));
 
 function isHoliday(y, m, d) {
   const dt = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-  return HOLIDAYS.some(function(range) { return dt >= range[0] && dt <= range[1]; });
+  return HOLIDAYS.has(dt);
 }
 
 function renderCal() {

@@ -2,7 +2,7 @@
  * Class handover — a timeline like the Drama timetabled spreadsheet.
  * Rows: each class, teacher and timetabled slot. Shared Drama classes come from
  * class-handover-data.js; every other class comes from faculty-timetable-data.js.
- * Columns: weeks from this week to the end of May. Tap a lesson to write a note.
+ * Columns: weeks through the end of the session. Tap a lesson to write a note.
  * Notes are stored through window.ClassHandover. Names shown are timetable names only.
  */
 (function () {
@@ -10,7 +10,7 @@
 
   var DATA = window.CLASS_HANDOVER_DATA || { classes: [] };
   var API = window.ClassHandover;
-  var END = '2027-05-28'; // last full school week of May
+  var END = '2027-06-25';
   var DAY_INDEX = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4 };
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -52,7 +52,10 @@
   var holidays = {};
   var returns = {};
   (window.ACADEMIC_CALENDAR_DEFAULT_EVENTS || []).forEach(function (e) {
-    if (e && e.title === 'Pupils Return') returns[iso(mondayOf(e.date))] = e.date;
+    if (e && e.title === 'Pupils Return') {
+      var week = iso(mondayOf(e.date));
+      if (!returns[week]) returns[week] = e.date;
+    }
     if (e && (e.category === 'holiday' || e.category === 'inset') && e.date) {
       var m = /holiday\s*[–-]\s*(.+)/i.exec(e.title || '');
       holidays[e.date] = m ? m[1].trim() : (e.title || 'Holiday');
@@ -63,7 +66,7 @@
     var out = [];
     var t = today();
     // The whole session from the first timetabled week, so earlier weeks stay readable.
-    var start = DATA.firstDay || t;
+    var start = '2026-08-10'; // Include the partial opening week.
     for (var w = mondayOf(start); iso(w) <= END; w = addDays(w, 7)) {
       var days = [0, 1, 2, 3, 4].map(function (i) { return iso(addDays(w, i)); });
       var holCount = days.filter(function (d) { return holidays[d]; }).length;

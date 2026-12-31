@@ -59,8 +59,8 @@
   };
 
   var TERMS = [
-    { name: "Term 1", start: "2026-08-17", end: "2026-10-09" },
-    { name: "Term 2", start: "2026-10-26", end: "2026-12-18" },
+    { name: "Term 1", start: "2026-08-10", end: "2026-10-09" },
+    { name: "Term 2", start: "2026-10-19", end: "2026-12-18" },
     { name: "Term 3", start: "2027-01-05", end: "2027-04-02" },
     { name: "Term 4", start: "2027-04-19", end: "2027-06-25" }
   ];
@@ -547,8 +547,8 @@
     var iso = Dates.iso(monday);
     var i;
     for (i = 0; i < TERMS.length; i += 1) {
-      if (iso >= TERMS[i].start && iso <= TERMS[i].end) {
-        var week = Math.floor(Dates.diffDays(Dates.parse(TERMS[i].start), monday) / 7) + 1;
+      if (iso >= Dates.iso(Dates.schoolMonday(Dates.parse(TERMS[i].start))) && iso <= TERMS[i].end) {
+        var week = Math.floor(Dates.diffDays(Dates.schoolMonday(Dates.parse(TERMS[i].start)), monday) / 7) + 1;
         return TERMS[i].name + " · Week " + week;
       }
     }
@@ -695,11 +695,10 @@
     return own.concat(calendar.filter(function (event) { return !seen[event.title.toLowerCase()]; }));
   }
 
-  /* School work only: the holiday name when the academic calendar closes the school that day. */
+  /* Pupil-free dates for both weekly views. */
   function holidayOn(iso) {
-    if (!schoolWork) return "";
-    var hit = eventsOn(iso).find(function (event) {
-      return String(event.category).toLowerCase() === "holiday" || /^holiday\b/i.test(event.title);
+    var hit = (window.schoolClosureOn && window.schoolClosureOn(iso)) || eventsOn(iso).find(function (event) {
+      return ["holiday", "inset"].includes(String(event.category).toLowerCase()) || /^holiday\b/i.test(event.title);
     });
     if (!hit) return "";
     return hit.title.replace(/^holiday\s*[–\-:·]?\s*/i, "").trim() || "Holiday";
@@ -1415,8 +1414,8 @@
       : schoolWork ? '<p class="day-count">' + (progress.remaining ? progress.done + " of " + progress.total + " done" : "All done") + '</p>'
       : '<p class="day-count">' + progress.done + ' done · ' + progress.remaining + ' remaining</p>';
     var holiday = holidayOn(iso);
-    var holidayBlock = holiday ? '<p class="holiday-note">School closed · ' + esc(holiday) + '</p>' : "";
-    var timetableBlock = periods.length
+    var holidayBlock = holiday ? '<p class="holiday-note">No pupil classes · ' + esc(holiday) + '</p>' : "";
+    var timetableBlock = !holiday && periods.length
       ? '<div class="sheet-block"><h3>My timetable</h3><ul class="period-list">' + periodHTML + '</ul></div>'
       : "";
     return holidayBlock + timetableBlock +

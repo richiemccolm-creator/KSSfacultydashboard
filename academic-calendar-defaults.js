@@ -17,6 +17,7 @@ window.ACADEMIC_CALENDAR_DEFAULT_EVENTS = [
   { title: 'Holiday – September Weekend', date: '2026-09-25', category: 'holiday', source: 'shared' },
   { title: 'Holiday – September Weekend', date: '2026-09-28', category: 'holiday', source: 'shared' },
   { title: 'Faculty PLI 4', date: '2026-09-29', category: 'faculty-deadline', source: 'shared' },
+  { title: 'Pupils Return', date: '2026-09-29', category: 'general', source: 'shared' },
   { title: 'S5-6 Interim Reports QA', date: '2026-10-01', category: 'reporting', source: 'shared' },
   { title: 'S4 Full Reports Deadline', date: '2026-10-02', category: 'reporting', source: 'shared' },
   { title: 'Faculty PLI 5 – Attainment Meetings', date: '2026-10-06', category: 'faculty-deadline', source: 'shared' },
@@ -27,6 +28,7 @@ window.ACADEMIC_CALENDAR_DEFAULT_EVENTS = [
   { title: 'Holiday – October Week', date: '2026-10-14', category: 'holiday', source: 'shared' },
   { title: 'Holiday – October Week', date: '2026-10-15', category: 'holiday', source: 'shared' },
   { title: 'Holiday – October Week', date: '2026-10-16', category: 'holiday', source: 'shared' },
+  { title: 'Pupils Return', date: '2026-10-19', category: 'general', source: 'shared' },
   { title: 'Faculty PLI 6', date: '2026-10-20', category: 'faculty-deadline', source: 'shared' },
   { title: 'S2 Interim Reports Deadline', date: '2026-10-23', category: 'reporting', source: 'shared' },
   { title: 'Faculty MOD 1 – S2', date: '2026-10-27', category: 'faculty-deadline', source: 'shared' },
@@ -70,6 +72,7 @@ window.ACADEMIC_CALENDAR_DEFAULT_EVENTS = [
   { title: 'Holiday – February Mid-Term', date: '2027-02-15', category: 'holiday', source: 'shared' },
   { title: 'Holiday – February Mid-Term', date: '2027-02-16', category: 'holiday', source: 'shared' },
   { title: 'INSET Day 4', date: '2027-02-17', category: 'inset', source: 'shared' },
+  { title: 'Pupils Return', date: '2027-02-18', category: 'general', source: 'shared' },
   { title: 'S2 Full Reports Deadline', date: '2027-02-19', category: 'reporting', source: 'shared' },
   { title: 'Faculty MOD 3 – S3', date: '2027-02-23', category: 'faculty-deadline', source: 'shared' },
   { title: 'S2 Full Reports QA', date: '2027-02-26', category: 'reporting', source: 'shared' },
@@ -79,27 +82,35 @@ window.ACADEMIC_CALENDAR_DEFAULT_EVENTS = [
   { title: 'Leadership Team Meeting 4', date: '2027-03-18', category: 'meeting', source: 'shared' },
   { title: 'S1 Interim Reports Deadline', date: '2027-03-19', category: 'reporting', source: 'shared' },
   { title: 'Faculty PLI 12', date: '2027-03-23', category: 'faculty-deadline', source: 'shared' },
+  { title: 'Holiday – Good Friday', date: '2027-03-26', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Easter Monday', date: '2027-03-29', category: 'holiday', source: 'shared' },
   { title: 'Faculty PLI 13', date: '2027-03-30', category: 'faculty-deadline', source: 'shared' },
-  { title: 'School Closes (2:30pm)', date: '2027-04-01', category: 'general', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-05', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-06', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-07', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-08', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-09', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-12', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-13', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-14', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-15', category: 'holiday', source: 'shared' },
-  { title: 'Holiday – Easter', date: '2027-04-16', category: 'holiday', source: 'shared' },
+  { title: 'Pupils Return', date: '2027-03-30', category: 'general', source: 'shared' },
+  { title: 'School Closes (2:30pm)', date: '2027-04-02', category: 'general', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-05', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-06', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-07', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-08', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-09', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-12', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-13', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-14', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-15', category: 'holiday', source: 'shared' },
+  { title: 'Holiday – Spring Break', date: '2027-04-16', category: 'holiday', source: 'shared' },
+  { title: 'Pupils Return', date: '2027-04-19', category: 'general', source: 'shared' },
   { title: 'Strategy Group Meeting 2 (SGM)', date: '2027-04-21', category: 'meeting', source: 'shared' },
   { title: 'S3 Parent/Carer Evening', date: '2027-04-28', category: 'general', source: 'shared' },
   { title: 'Holiday – May Day', date: '2027-05-03', category: 'holiday', source: 'shared' },
+  { title: 'Pupils Return', date: '2027-05-04', category: 'general', source: 'shared' },
+  { title: 'INSET Day 5 (provisional)', date: '2027-05-06', category: 'inset', source: 'shared' },
+  { title: 'Pupils Return', date: '2027-05-07', category: 'general', source: 'shared' },
   { title: 'Faculty PLI 14', date: '2027-05-11', category: 'faculty-deadline', source: 'shared' },
   { title: 'Leadership Team Meeting 5', date: '2027-05-13', category: 'meeting', source: 'shared' },
   { title: 'Faculty PLI 15', date: '2027-05-18', category: 'faculty-deadline', source: 'shared' },
   { title: 'Whole-School Moderation Meeting 3', date: '2027-05-26', category: 'meeting', source: 'shared' },
   { title: 'Holiday – May Weekend', date: '2027-05-28', category: 'holiday', source: 'shared' },
   { title: 'Holiday – May Weekend', date: '2027-05-31', category: 'holiday', source: 'shared' },
+  { title: 'Pupils Return', date: '2027-06-01', category: 'general', source: 'shared' },
   { title: 'S1 Full Reports Deadline', date: '2027-06-04', category: 'reporting', source: 'shared' },
   { title: 'Ped Pod 4', date: '2027-06-09', category: 'meeting', source: 'shared' },
   { title: 'S1 Full Reports QA', date: '2027-06-11', category: 'reporting', source: 'shared' },
@@ -170,4 +181,11 @@ window.calApplyDefaultCategories = function (events, defaults) {
     if (next) e.category = next;
   });
   return events;
+};
+
+// Glasgow City Council school session. Staff attend INSET, pupils do not.
+window.schoolClosureOn = function (date) {
+  return window.ACADEMIC_CALENDAR_DEFAULT_EVENTS.find(function (e) {
+    return e.date === date && (e.category === 'holiday' || e.category === 'inset');
+  });
 };

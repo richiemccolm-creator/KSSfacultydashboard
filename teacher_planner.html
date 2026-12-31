@@ -3915,7 +3915,12 @@ function loadPlannerCalendarEvents() {
   });
 }
 
+function plannerClosure(date) {
+  return window.schoolClosureOn && window.schoolClosureOn(date);
+}
+
 function getSlotsForDate(dateObj) {
+  if (plannerClosure(getDateStr(dateObj))) return [];
   var state = PS.getState();
   var slots = (state && state.timetable && state.timetable.slots) || [];
   var dayName = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][dateObj.getDay()];
@@ -4096,7 +4101,7 @@ function renderCompactTimetable(weekStart) {
       var d2 = new Date(weekStart);
       d2.setDate(d2.getDate() + di);
       var dateStr = getDateStr(d2);
-      if (p > (PERIODS_BY_DAY[dayName] || 0)) {
+      if (plannerClosure(dateStr) || p > (PERIODS_BY_DAY[dayName] || 0)) {
         html += '<div class="compact-tt-cell" aria-hidden="true"></div>';
         return;
       }
@@ -4346,7 +4351,7 @@ function buildTodayDashboardModel() {
   syncDayNotesPanel(dateStr);
 
   var dayName = weekdayFromDateStr(dateStr) || ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][viewDate.getDay()];
-  var maxP = periodsForWeekday(dayName);
+  var maxP = plannerClosure(dateStr) ? 0 : periodsForWeekday(dayName);
   var slotsByPeriod = {};
   getSlotsForDate(viewDate).forEach(function(row) { slotsByPeriod[row.period] = row; });
 
@@ -4490,7 +4495,7 @@ function buildTodayDashboardModel() {
       var d2 = new Date(weekStart);
       d2.setDate(d2.getDate() + di);
       var ds = getDateStr(d2);
-      if (p > (PERIODS_BY_DAY[dayName] || 0)) {
+      if (plannerClosure(ds) || p > (PERIODS_BY_DAY[dayName] || 0)) {
         weekCells.push({ kind: 'empty', period: p, dayIndex: di });
         return;
       }
@@ -4672,7 +4677,7 @@ function createTodayDashboardMarkup(model) {
         '</div>' +
       '</div>';
   } else if (!teachingCount) {
-    heroHtml = '<div class="ed-current-label">TODAY</div><p class="week-empty">' + escHtml(model.isToday ? 'No lessons scheduled today.' : 'No lessons scheduled this day.') + '</p>';
+    heroHtml = '<div class="ed-current-label">TODAY</div><p class="week-empty">' + escHtml((plannerClosure(model.dateStr) || {}).title || (model.isToday ? 'No lessons scheduled today.' : 'No lessons scheduled this day.')) + '</p>';
   } else if (model.isToday) {
     heroHtml = '<div class="ed-current-label">TODAY</div><p class="week-empty">No more lessons today.</p>';
   } else {
@@ -5668,7 +5673,7 @@ function buildWeekDashboardModel() {
   for (var p = 1; p <= maxPeriod; p++) {
     dayOrder.forEach(function(dayName, di) {
       var dateStr = getDateStr(weekDays[di]);
-      if (p > (dayPeriods[dayName] || 0)) {
+      if (plannerClosure(dateStr) || p > (dayPeriods[dayName] || 0)) {
         cells.push({ kind: 'na', period: p, dayIndex: di });
         return;
       }
@@ -8753,6 +8758,11 @@ function renderDayView() {
   var listEl = document.getElementById('dayViewList');
   var statsEl = document.getElementById('dayViewStats');
 
+  if (plannerClosure(dateStr)) {
+    if (statsEl) statsEl.innerHTML = '';
+    listEl.textContent = plannerClosure(dateStr).title;
+    return;
+  }
   if (!maxP) {
     if (statsEl) statsEl.innerHTML = '';
     listEl.innerHTML = '<div class="day-na-card">Day view is for weekdays only.</div>';
