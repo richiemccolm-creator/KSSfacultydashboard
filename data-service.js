@@ -991,11 +991,23 @@
           .order('date')
           .then(function(r) {
             if (r.error) { resolve([]); return; }
-            resolve((r.data || []).map(function(e) {
+            // Older shared calendars can still contain the original January seed.
+            var rows = r.data || [];
+            function isReturn(e) {
+              return e.title === 'Pupils Return' && e.category === 'general';
+            }
+            var hasTuesday = rows.some(function(e) {
+              return isReturn(e) && e.date === '2027-01-05';
+            });
+            resolve(rows.filter(function(e) {
+              if (e.date === '2027-01-05' && e.category === 'holiday' &&
+                  e.title === 'Holiday – Christmas & New Year') return false;
+              return !(hasTuesday && isReturn(e) && e.date === '2027-01-06');
+            }).map(function(e) {
               return {
                 id: e.id,
                 title: pliTitle({ title: e.title }).title,
-                date: e.date,
+                date: isReturn(e) && e.date === '2027-01-06' ? '2027-01-05' : e.date,
                 category: e.category,
                 description: e.description || '',
                 created_at: e.created_at || null,

@@ -96,4 +96,16 @@ const as = (e, source) => ({ ...e, source });
   await assert.rejects(t.DS.setSharedCalendarEvents([]));
   assert.equal(t.db.shared_calendar_events.length, 1);
 }
-console.log('calendar-change: 7 tests passed');
+
+{ // Legacy and already corrected calendars both show Tuesday once.
+  const holiday = { title: 'Holiday – Christmas & New Year', category: 'holiday', date: '2027-01-05' };
+  const back = { title: 'Pupils Return', category: 'general', date: '2027-01-06' };
+  const tue = { ...back, date: '2027-01-05' };
+  for (const entries of [[holiday, back], [holiday, back, tue], [tue]]) {
+    const t = setup({ shared: [...entries, { ...holiday, date: '2027-01-04' }, { ...A, date: back.date }] });
+    const events = await t.DS.getCalendarMerged();
+    assert.equal(events.map(e => e.date + ' ' + e.title).join('|'),
+      '2027-01-04 Holiday – Christmas & New Year|2027-01-05 Pupils Return|2027-01-06 Parents evening');
+  }
+}
+console.log('calendar-change: 8 tests passed');

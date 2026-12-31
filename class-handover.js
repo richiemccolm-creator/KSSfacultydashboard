@@ -50,7 +50,9 @@
   function long(s) { var d = parse(s); return DAY_NAMES[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 
   var holidays = {};
+  var returns = {};
   (window.ACADEMIC_CALENDAR_DEFAULT_EVENTS || []).forEach(function (e) {
+    if (e && e.title === 'Pupils Return') returns[iso(mondayOf(e.date))] = e.date;
     if (e && (e.category === 'holiday' || e.category === 'inset') && e.date) {
       var m = /holiday\s*[–-]\s*(.+)/i.exec(e.title || '');
       holidays[e.date] = m ? m[1].trim() : (e.title || 'Holiday');
@@ -197,7 +199,7 @@
     var head = '<thead><tr><th class="ch-classcell ch-corner" scope="col">Class</th><th class="ch-rowhead ch-corner ch-corner--teacher" scope="col">Teacher</th>' + wk.map(function (w) {
       if (w.allHoliday) return '<th scope="col" class="is-hol is-holweek" title="' + esc(w.holidayName) + '">' + esc(short(w.start)) + '</th>';
       return '<th scope="col"' + (w.isNow ? ' class="is-now"' : '') + '>W/C ' + esc(short(w.start)) +
-        '<span class="ch-wk-sub">' + (w.isNow ? 'This week' : '&nbsp;') + '</span></th>';
+        '<span class="ch-wk-sub">' + (returns[w.start] ? 'Back ' + long(returns[w.start]) : w.isNow ? 'This week' : '&nbsp;') + '</span></th>';
     }).join('') + '</tr></thead>';
 
     var groupSize = {};
