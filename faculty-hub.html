@@ -8,8 +8,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="apple-touch-icon" href="faculty-hub-logo.png" sizes="180x180">
-<link rel="icon" type="image/png" href="faculty-hub-logo.png">
+<link rel="apple-touch-icon" href="faculty-hub-logo-360.png">
+<link rel="icon" type="image/png" href="faculty-hub-logo-360.png">
 <title>Faculty of Art &amp; Drama — Knightswood Secondary School</title>
 <script src="app-version.js"></script>
 <script>
@@ -3845,7 +3845,7 @@ body.sidebar-collapsed .sidebar-toggle-floating:hover{background:var(--navy-hove
 <aside class="sidebar">
   <div class="sidebar-logo">
     <a href="#" onclick="showPanel('home');return false" class="sidebar-logo-link" title="Faculty Hub">
-      <img src="faculty-hub-logo.png" alt="Faculty Hub" class="sidebar-logo-img">
+      <img src="faculty-hub-logo-360.png" alt="Faculty Hub" class="sidebar-logo-img">
     </a>
     <div id="storage-indicator" class="sidebar-sync-row" title="Data sync status"></div>
   </div>
@@ -4138,7 +4138,7 @@ var HUB_RAIL_QUERY='(min-width:769px) and (pointer:fine),(min-width:769px) and (
   <div class="content">
   <div class="print-header" id="print-header">
     <div class="print-header-left">
-      <img src="faculty-hub-logo.png" alt="Faculty Hub" class="print-header-logo-img">
+      <img src="faculty-hub-logo-360.png" alt="Faculty Hub" class="print-header-logo-img">
       <div>
         <div class="print-header-title" id="print-header-title">Faculty of Art &amp; Drama</div>
         <div class="print-header-sub" id="print-header-sub">Curriculum Resource</div>
@@ -7843,6 +7843,7 @@ var homeResumeRefreshTimer=null;
 var homeRefreshDataTimer=null;
 var homeLastResumeRefreshMs=0;
 var homeHasCompletedInitialLoad=false;
+var homeLastRenderMs=0;
 var homeCalLoadPromise=null;
 var homeAnnouncementsCache=[];
 var homeAnnouncementsToday='';
@@ -12912,47 +12913,50 @@ function homeShowSectionLoading(){
   if(taskScrollEl) taskScrollEl.innerHTML=skel;
   homeBindHomeCollapses();
 }
-function homeApplyDashboardData(ctx){
-  var today=ctx.today;
-  var events=ctx.events;
-  var timetableSlots=ctx.timetableSlots;
-  var announcementsRaw=ctx.announcements;
-  var notificationReads=ctx.notificationReads;
-  var trackingRows=ctx.trackingRows;
-  var tasks=ctx.tasks;
-  var taskState=ctx.taskState;
-  var skipTracking=ctx.skipTracking===true;
-  var calendarNotifCtx=ctx.calendarNotifCtx||{};
-
-  var announcements=announcementsRaw;
-
-  var upcomingEvents=events
-    .filter(function(e){ return calEventOnOrAfterLocalToday(e&&e.date); })
-    .sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')); });
-  var sharedCalendarEvents=events.filter(function(e){
-    return String(e&&e.source||'shared')==='shared';
-  });
-  var notificationItems=homeBuildNotificationItems(announcements, sharedCalendarEvents, notificationReads, today, calendarNotifCtx);
-
-  homeRenderNotificationBell(notificationItems);
-  homeRenderTodaySchedule(timetableSlots, ctx.periodTimes);
+/* The last Home data seen in this tab, so a refresh can draw straight away while fresh data loads.
+   sessionStorage only: it goes when the tab closes, and signing out clears it. */
+var HOME_SNAPSHOT_KEY='hubHomeSnapshotV1';
+var homeSnapshot={};
+function homeSaveSnapshot(uid,part){
+  if(!uid) return;
+  if(homeSnapshot.uid!==uid) homeSnapshot={ uid:uid };
+  Object.assign(homeSnapshot,part);
+  try{ sessionStorage.setItem(HOME_SNAPSHOT_KEY,JSON.stringify(homeSnapshot)); }catch(e){}
+}
+function homeReadSnapshot(uid){
+  try{
+    var snap=JSON.parse(sessionStorage.getItem(HOME_SNAPSHOT_KEY)||'null');
+    if(snap&&uid&&snap.uid===uid) return snap;
+    sessionStorage.removeItem(HOME_SNAPSHOT_KEY);
+  }catch(e){}
+  return null;
+}
+function homeSessionUserId(){
+  if(!window.supabase||!window.supabase.auth) return Promise.resolve('');
+  return window.supabase.auth.getSession().then(function(r){
+    var session=r&&r.data?r.data.session:null;
+    return session&&session.user?String(session.user.id||''):'';
+  }).catch(function(){ return ''; });
+}
+function homeDrawTimetable(timetable){
+  timetable=timetable&&typeof timetable==='object'?timetable:{};
+  var day=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date().getDay()];
+  homeRenderTodaySchedule((Array.isArray(timetable.slots)?timetable.slots:[]).filter(function(s){
+    return String(s&&s.day||'').toLowerCase()===day;
+  }), timetable.periodTimes||null);
+}
+function homeDrawAnnouncements(announcements, today){
   homeAnnouncementsCache=announcements;
   homeAnnouncementsToday=today;
   homeRenderSuperAnnouncement(announcements, today);
   homeRenderAnnouncements(announcements, today);
   var allAnnPanel=document.getElementById('home-announcements-all');
-  if(allAnnPanel&&allAnnPanel.classList.contains('active')){
-    homeRenderAllAnnouncementsPanel(announcements, today);
-  }
-  if(!skipTracking) homeRenderTrackingClasses(trackingRows);
-  homeRenderUpcomingEvents(upcomingEvents);
-  homeRenderQualityFocus();
-  homeRenderTasks(tasks.filter(function(t){ return t.status!=='completed'&&!t.completed; }), taskState);
-  if(window.SchoolWorkHome) window.SchoolWorkHome.render();
-  if(window.StickyNotesHome&&typeof window.StickyNotesHome.render==='function'){
-    window.StickyNotesHome.render();
-  }
-  if(window.StaffPostitsHome) window.StaffPostitsHome.render();
+  if(allAnnPanel&&allAnnPanel.classList.contains('active')) homeRenderAllAnnouncementsPanel(announcements, today);
+}
+function homeUpcomingFrom(events){
+  return (Array.isArray(events)?events:[])
+    .filter(function(e){ return calEventOnOrAfterLocalToday(e&&e.date); })
+    .sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')); });
 }
 var homeGreetingNamePromise=null;
 var homeGreetingNameUserId='';
@@ -13003,6 +13007,9 @@ function homeEnsureClockTimer(){
   }, 30000);
 }
 function homeFetchCalendarNotifCtx(){
+  return waitForAuthGuardReady(15000).then(homeReadCalendarNotifCtx);
+}
+function homeReadCalendarNotifCtx(){
   var isManager=!!(window.__authGuardCanManageSchool||window.__authGuardIsAdmin||window.__authGuardIsFacultyHead);
   if(!window.CalendarRequestService||!window.supabase){
     return Promise.resolve({ isManager:isManager, pendingRequests:[], pendingProfiles:{}, myReviewedRequests:[] });
@@ -13030,13 +13037,9 @@ function homeDashboardRender(opts){
   var loadId=++homeDashboardLoadSeq;
   function isStale(){ return loadId!==homeDashboardLoadSeq; }
   var today=typeof calLocalTodayISODate==='function'?calLocalTodayISODate():homeDateISO(new Date());
-  var todayDay=(function(){
-    var d=new Date();
-    var names=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
-    return names[d.getDay()];
-  })();
   homeLoadGreeting();
   homeEnsureClockTimer();
+  homeLastRenderMs=Date.now();
   if(showLoading) homeShowSectionLoading();
 
   var eventsPromise=opts.calendar ? opts.calendar.catch(function(){ return calEventsCache || []; }) : (calEventsCache&&Array.isArray(calEventsCache)&&calEventsCache.length)
@@ -13058,87 +13061,50 @@ function homeDashboardRender(opts){
     ? TeacherTasksService.load().then(function(){ return TeacherTasksService.getState()||{ tasks:[], buckets:[] }; }).catch(function(){ return { tasks:[], buckets:[] }; })
     : Promise.resolve({ tasks:[], buckets:[] });
   var calendarNotifPromise=homeFetchCalendarNotifCtx();
+  var uidPromise=homeSessionUserId();
 
-  Promise.all([eventsPromise, timetablePromise, annPromise, readsPromise, tasksPromise, calendarNotifPromise]).then(function(res){
-    if(isStale()) return;
-    var events=Array.isArray(res[0])?res[0]:[];
-    var timetable=(res[1]&&typeof res[1]==='object')?res[1]:{};
-    var timetableSlots=(Array.isArray(timetable.slots)?timetable.slots:[]).filter(function(s){
-      return String(s&&s.day||'').toLowerCase()===todayDay;
-    });
-    var periodTimes=timetable.periodTimes||null;
-    var announcementsRaw=Array.isArray(res[2])?res[2]:[];
-    var notificationReads=Array.isArray(res[3])?res[3]:[];
-    var announcements=homeSortAnnouncements(announcementsRaw);
-    var taskState=(res[4]&&typeof res[4]==='object')?res[4]:{ tasks:[], buckets:[] };
+  // Every card waits only for its own data, so one slow read no longer holds up the page.
+  function draw(promise, paint, failed){
+    promise.then(function(value){ if(!isStale()) paint(value); })
+      .catch(function(){ if(!isStale()&&failed) failed(); });
+  }
+  function remember(part){
+    uidPromise.then(function(uid){ if(!isStale()) homeSaveSnapshot(uid, part); });
+  }
+  var announcementsPromise=annPromise.then(function(list){ return homeSortAnnouncements(Array.isArray(list)?list:[]); });
+
+  draw(timetablePromise, function(timetable){
+    homeDrawTimetable(timetable);
+    remember({ timetable:timetable });
+  }, function(){ homeRenderTodaySchedule([], null, { failed:true }); });
+  draw(announcementsPromise, function(announcements){
+    homeDrawAnnouncements(announcements, today);
+    remember({ announcements:announcements });
+  }, function(){ homeDrawAnnouncements([], today); });
+  draw(eventsPromise, function(events){
+    var upcoming=homeUpcomingFrom(events);
+    homeRenderUpcomingEvents(upcoming);
+    remember({ upcoming:upcoming.slice(0,20) });
+  }, function(){ homeRenderUpcomingEvents([]); });
+  draw(tasksPromise, function(state){
+    var taskState=state&&typeof state==='object'?state:{ tasks:[], buckets:[] };
     var tasks=Array.isArray(taskState.tasks)?taskState.tasks:[];
-    var calendarNotifCtx=(res[5]&&typeof res[5]==='object')?res[5]:{};
+    homeRenderTasks(tasks.filter(function(t){ return t.status!=='completed'&&!t.completed; }), taskState);
+  }, function(){ homeRenderTasks([], { tasks:[], buckets:[] }); });
+  draw(Promise.all([announcementsPromise, eventsPromise, readsPromise, calendarNotifPromise]), function(res){
+    var shared=(Array.isArray(res[1])?res[1]:[]).filter(function(e){ return String(e&&e.source||'shared')==='shared'; });
+    homeRenderNotificationBell(homeBuildNotificationItems(res[0], shared, Array.isArray(res[2])?res[2]:[], today, res[3]||{}));
+  }, function(){ homeRenderNotificationBell([]); });
+  draw(homeGetTrackerBlobs(), function(blobs){
+    homeRenderTrackingClasses(homeExtractTrackingClasses(blobs[0],'Drama').concat(homeExtractTrackingClasses(blobs[1],'Art & Design')));
+  }, function(){ homeRenderTrackingClasses([]); });
 
-    homeApplyDashboardData({
-      today:today,
-      events:events,
-      timetableSlots:timetableSlots,
-      periodTimes:periodTimes,
-      announcements:announcements,
-      notificationReads:notificationReads,
-      trackingRows:[],
-      tasks:tasks,
-      taskState:taskState,
-      skipTracking:true,
-      calendarNotifCtx:calendarNotifCtx
-    });
-
-    var trackEl=document.getElementById('homeTrackingClasses');
-    if(trackEl && showLoading) trackEl.innerHTML=homeSectionLoadingHtml();
-  }).catch(function(){
-    if(isStale()) return;
-    homeRenderNotificationBell([]);
-    homeRenderTodaySchedule([], null, { failed:true });
-    homeRenderSuperAnnouncement([], today);
-    homeRenderAnnouncements([], today);
-    homeRenderTrackingClasses([]);
-    homeRenderUpcomingEvents([]);
-    homeRenderTasks([], { tasks:[], buckets:[] });
-    if(window.StickyNotesHome&&typeof window.StickyNotesHome.render==='function'){
-      window.StickyNotesHome.render();
-    }
-  });
-
-  var dramaPromise=homeGetTrackerBlobs().then(function(blobs){ return blobs[0]; });
-  var artPromise=homeGetTrackerBlobs().then(function(blobs){ return blobs[1]; });
-  Promise.all([eventsPromise, timetablePromise, annPromise, readsPromise, tasksPromise, calendarNotifPromise, dramaPromise, artPromise]).then(function(res){
-    if(isStale()) return;
-    var events=Array.isArray(res[0])?res[0]:[];
-    var timetable=(res[1]&&typeof res[1]==='object')?res[1]:{};
-    var timetableSlots=(Array.isArray(timetable.slots)?timetable.slots:[]).filter(function(s){
-      return String(s&&s.day||'').toLowerCase()===todayDay;
-    });
-    var periodTimes=timetable.periodTimes||null;
-    var announcementsRaw=Array.isArray(res[2])?res[2]:[];
-    var notificationReads=Array.isArray(res[3])?res[3]:[];
-    var announcements=homeSortAnnouncements(announcementsRaw);
-    var taskState=(res[4]&&typeof res[4]==='object')?res[4]:{ tasks:[], buckets:[] };
-    var tasks=Array.isArray(taskState.tasks)?taskState.tasks:[];
-    var calendarNotifCtx=(res[5]&&typeof res[5]==='object')?res[5]:{};
-    var dramaRows=homeExtractTrackingClasses(res[6],'Drama');
-    var artRows=homeExtractTrackingClasses(res[7],'Art & Design');
-    var trackingRows=dramaRows.concat(artRows);
-
-    homeApplyDashboardData({
-      today:today,
-      events:events,
-      timetableSlots:timetableSlots,
-      periodTimes:periodTimes,
-      announcements:announcements,
-      notificationReads:notificationReads,
-      trackingRows:trackingRows,
-      tasks:tasks,
-      taskState:taskState,
-      calendarNotifCtx:calendarNotifCtx
-    });
-  }).catch(function(){
-    if(isStale()) return;
-    homeRenderTrackingClasses([]);
+  // These load their own data.
+  homeRenderQualityFocus();
+  draw(uidPromise, function(){
+    if(window.SchoolWorkHome) window.SchoolWorkHome.render();
+    if(window.StickyNotesHome&&typeof window.StickyNotesHome.render==='function') window.StickyNotesHome.render();
+    if(window.StaffPostitsHome) window.StaffPostitsHome.render();
   });
 }
 
@@ -13272,25 +13238,32 @@ document.addEventListener('DOMContentLoaded',function(){
   var authSettled=waitForAuthGuardReady(800).then(function(){
     if(!window.__authReady) return ensureStartupSessionSettled(400);
   });
-  // Home renders as soon as sign-in settles: its reads (calendar included) run in parallel
-  // and it no longer waits for the moderation / improvement plan data below.
-  authSettled.then(function(){
-    // Startup gave up waiting for sign-in: refresh once it finishes so role-based links and data catch up.
-    if(!window.__authReady){
-      window.addEventListener('auth-guard-ready',function(){ scheduleHomeDataRefresh(60); },{once:true});
+  // Home does not wait for the staff-list check: the database checks every read itself, and
+  // auth-guard.js still sends anyone not on the list back to sign-in.
+  homeSessionUserId().then(function(uid){
+    var snap=homeReadSnapshot(uid);
+    if(snap){
+      homeSnapshot=snap;
+      try{
+        if(snap.timetable) homeDrawTimetable(snap.timetable);
+        if(snap.announcements) homeDrawAnnouncements(snap.announcements, calLocalTodayISODate());
+        if(snap.upcoming) homeRenderUpcomingEvents(homeUpcomingFrom(snap.upcoming));
+      }catch(e){}
     }
     homeCalLoadPromise=calLoadEvents();
     updateStorageIndicator();
     homeDashboardRender({ showLoading: false });
     homeHasCompletedInitialLoad=true;
-    return homeCalLoadPromise.then(function(){ calRender(); });
-  }).catch(function(){
-    updateStorageIndicator();
-    showPanel(resolveDeepPanelFromUrl(),{skipUrlSync:true});
-    homeDashboardRender({ showLoading: false });
-    scheduleHomeDataRefresh(60);
-    homeHasCompletedInitialLoad=true;
+    homeCalLoadPromise.then(function(){ calRender(); }).catch(function(){});
   });
+  // Links and calendar buttons that depend on the person's role appear once it is known.
+  function onRoleKnown(){
+    updateStorageIndicator();
+    if(typeof calSyncAddEventFormChrome==='function') calSyncAddEventFormChrome();
+    if(calEventsCache) calRender();
+  }
+  if(window.__authReady) onRoleKnown();
+  else window.addEventListener('auth-guard-ready',onRoleKnown,{once:true});
   authSettled.then(function(){
     return Promise.all([loadModerationData(), loadDip, loadDip2627]);
   }).then(function(res){
@@ -13307,6 +13280,8 @@ document.addEventListener('DOMContentLoaded',function(){
       // loaded Home, so reacting to it fetched everything a second time on each open.
       if(['SIGNED_IN','TOKEN_REFRESHED'].indexOf(event)<0) return;
       if(!homeHasCompletedInitialLoad) return;
+      // SIGNED_IN also fires every time the tab is looked at again.
+      if(Date.now()-homeLastRenderMs<30000) return;
       scheduleHomeDataRefresh(120);
     });
   }

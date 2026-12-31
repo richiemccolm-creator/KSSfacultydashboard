@@ -29,6 +29,7 @@
         if (k && k.indexOf('sb-') === 0) keys.push(k);
       }
       keys.forEach(function(k) { localStorage.removeItem(k); });
+      sessionStorage.removeItem('hubHomeSnapshotV1');
     } catch (e) {}
   };
 
